@@ -259,6 +259,15 @@ jobs:
           & $iscc "/DSurum=$PWD\target\$env:TARGET\release" "/DCeviri=$PWD\dist\ceviri" "/DAppVersion=$env:VERSION" kurulum\pdfrp.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC çıkış kodu $LASTEXITCODE" }
 
+      - name: Denemede paketi indirilebilir bırak
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pdfrp-windows
+          path: setup/Pdfrp Kurulum *.exe
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Taslak sürüme yükle
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -377,6 +386,17 @@ jobs:
             grep -q " \./$yol\$" /tmp/deb-icerik.txt || { echo ".deb'de $yol yok" >&2; exit 1; }
           done
           grep -q ' \./usr/bin/pdfrp -> migez-pdf$' /tmp/deb-icerik.txt
+
+      - name: Denemede paketi indirilebilir bırak
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pdfrp-linux-x86_64
+          path: |
+            dist/release/Pdfrp-*-x86_64.AppImage
+            dist/release/pdfrp_*_amd64.deb
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Taslak sürüme yükle
         if: startsWith(github.ref, 'refs/tags/v')
@@ -518,6 +538,15 @@ jobs:
           test -x "$mount/Pdfrp.app/Contents/MacOS/ceviri/portable/pdfrp-ceviri"
           codesign --verify --strict --deep --verbose=2 "$mount/Pdfrp.app"
           hdiutil detach "$mount" >/dev/null
+
+      - name: Denemede paketi indirilebilir bırak
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pdfrp-macos-${{ matrix.arch }}
+          path: dist/release/Pdfrp-*-macos-*.dmg
+          retention-days: 7
+          if-no-files-found: error
 
       - name: Taslak sürüme yükle
         if: startsWith(github.ref, 'refs/tags/v')
