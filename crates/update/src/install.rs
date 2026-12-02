@@ -1,15 +1,19 @@
-//! Downloading a newer release's installer to %TEMP%, checking its SHA-256 against the release's
-//! SHA256SUMS.txt, and starting it with its wizard showing (never a silent install).
+//! Downloading a newer release's package to %TEMP% (the temporary folder elsewhere), checking its
+//! SHA-256 against the release's SHA256SUMS.txt, and handing it over: on Windows the installer
+//! starts with its wizard showing (never a silent install); on macOS Finder opens the disk image;
+//! on Linux the system's software installer opens the Debian package, and an AppImage takes the
+//! place of the one the copy runs from ([`Verified::replace_and_start`]).
 
 use std::fs::{File, OpenOptions};
-use std::io::{BufWriter, Read, Write};
+use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use sha2::{Digest, Sha256};
 
 use crate::fetch::{FetchError, MAX_INSTALLER, MAX_SUMS, Transport};
-use crate::release::{Release, expected_sha256, installer_name};
+use crate::package::Package;
+use crate::release::{Release, expected_sha256};
 
 /// The installer's switches for an update: no restart of Windows, and `/MIGEZYENIDENAC=1`, which
 /// tells the installer the update was started from Pdfrp: it skips the pages an update doesn't
@@ -52,20 +56,79 @@ impl From<FetchError> for InstallError {
     }
 }
 
-/// A downloaded installer whose SHA-256 matched. On Windows the file stays open, shared for
+/// A downloaded package whose SHA-256 matched. On Windows the file stays open, shared for
 /// reading only, from the check until it is started: nothing can change it in between.
 #[derive(Debug)]
 pub struct Verified {
     pub path: PathBuf,
     pub sha256: String,
+    /// Which kind of file it is (the release's [`Release::package`]).
+    pub package: Package,
     /// The open, read-only handle that keeps the file as it was checked.
-    _file: File,
+    file: File,
 }
 
 impl Verified {
-    /// Starts the installer with `args` and lets go of the file.
+    /// Starts the installer with `args` and lets go of the file (Windows).
     pub fn launch(self, args: &[String]) -> std::io::Result<()> {
         std::process::Command::new(&self.path).args(args).spawn()?;
+        Ok(())
+    }
+
+    /// Has `program` open the file (`/usr/bin/open` for the macOS disk image, `xdg-open` for the
+    /// Debian package): the system shows it, and the user installs it from there.
+    pub fn open_with(self, program: &Path) -> std::io::Result<()> {
+        std::process::Command::new(program).arg(&self.path).spawn()?;
+        Ok(())
+    }
+
+    /// The AppImage: copies the checked file beside `target` (the AppImage this copy runs from,
+    /// `APPIMAGE`), makes it executable, puts it in `target`'s place in one step and starts it.
+    /// The copy is checked again before it replaces anything; `target`'s folder must be
+    /// writable. A failure leaves `target` as it was and returns the error.
+    pub fn replace_and_start(self, target: &Path) -> std::io::Result<()> {
+        self.replace(target)?;
+        std::process::Command::new(target).spawn()?;
+        Ok(())
+    }
+
+    /// [`Verified::replace_and_start`] without the start.
+    pub(crate) fn replace(&self, target: &Path) -> std::io::Result<()> {
+        let folder = target.parent().ok_or_else(|| std::io::Error::other(format!("{} has no folder", target.display())))?;
+        let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let part = folder.join(format!(".{name}.{}.part", std::process::id()));
+        let result = (|| {
+            // Read from the handle held since the check, from its start (the check read it to the end).
+            let mut from = &self.file;
+            from.seek(SeekFrom::Start(0))?;
+            let mut to = OpenOptions::new().write(true).create_new(true).open(&part)?;
+            std::io::copy(&mut from, &mut to)?;
+            to.sync_all()?;
+            drop(to);
+            let copied = sha256_hex(File::open(&part)?)?;
+            if copied != self.sha256 {
+                return Err(std::io::Error::other(format!("the copy of {} changed while it was written", self.path.display())));
+            }
+            make_executable(&part)?;
+            std::fs::rename(&part, target)
+        })();
+        if result.is_err() {
+            let _ = std::fs::remove_file(&part);
+        }
+        result
+    }
+}
+
+/// `rwxr-xr-x` on Unix; elsewhere files have no such bits.
+fn make_executable(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = path;
         Ok(())
     }
 }
@@ -97,15 +160,16 @@ pub fn is_download_folder(name: &str) -> bool {
     }
 }
 
-/// Whether `name` is an installer as [`installer_name`] names one: `Pdfrp Kurulum 1.2.0.exe`.
+/// Whether `name` is a package as [`Package::file_name`] names one: `Pdfrp Kurulum 1.2.0.exe`,
+/// `Pdfrp-1.3.0-macos-aarch64.dmg`, `Pdfrp-1.3.0-x86_64.AppImage`, `pdfrp_1.3.0_amd64.deb`.
 fn is_installer_file(name: &str) -> bool {
-    name.strip_prefix("Pdfrp Kurulum ").and_then(|rest| rest.strip_suffix(".exe")).and_then(crate::Version::parse).is_some()
+    Package::parse(name).is_some()
 }
 
 /// Removes what earlier updates left under `parent` (%TEMP%) and returns how many folders went.
 /// Only folders named as [`fresh_folder`] names them ([`is_download_folder`]), real folders (not
-/// links), holding nothing but installers ([`installer_name`]), with neither the folder nor a file
-/// in it changed for `older_than`: a download under way in another copy of the app, or an
+/// links), holding nothing but packages ([`Package::file_name`]), with neither the folder nor a
+/// file in it changed for `older_than`: a download under way in another copy of the app, or an
 /// installer still running, is left alone. A file that can't be removed (in use) keeps its folder.
 pub fn clean_old_downloads(parent: &Path, older_than: std::time::Duration) -> usize {
     let old = |meta: &std::fs::Metadata| meta.modified().ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age >= older_than);
@@ -192,12 +256,12 @@ impl<W: Write> Write for Counting<'_, W> {
     }
 }
 
-/// Downloads `release`'s installer into a new folder under `parent` (the app passes %TEMP%) and
-/// checks it: its SHA-256 must be the one SHA256SUMS.txt gives for it, and GitHub's own digest of
-/// the asset when GitHub gives one, and its size the release's. `done` counts the bytes received.
-/// A file that fails is deleted.
+/// Downloads `release`'s package ([`Release::package`]) into a new folder under `parent` (the app
+/// passes the temporary folder) and checks it: its SHA-256 must be the one SHA256SUMS.txt gives
+/// for it, and GitHub's own digest of the asset when GitHub gives one, and its size the
+/// release's. `done` counts the bytes received. A file that fails is deleted.
 pub fn download(transport: &dyn Transport, release: &Release, parent: &Path, done: &AtomicU64) -> Result<Verified, InstallError> {
-    let name = installer_name(&release.version);
+    let name = release.package.file_name(&release.version);
     let mut sums = Vec::new();
     transport.get(&release.sums.url, MAX_SUMS, &mut sums)?;
     let expected = expected_sha256(&String::from_utf8_lossy(&sums), &name).ok_or_else(|| InstallError::NotListed(name.clone()))?;
@@ -236,7 +300,7 @@ fn fetch_and_check(transport: &dyn Transport, release: &Release, path: &Path, ex
         drop(file);
         return Err(InstallError::Mismatch { expected: expected.to_owned(), actual });
     }
-    Ok(Verified { path: path.to_owned(), sha256: actual, _file: file })
+    Ok(Verified { path: path.to_owned(), sha256: actual, package: release.package, file })
 }
 
 /// The installer's switches for the copy at `exe`: [`INSTALLER_ARGS`], and `/CURRENTUSER` for a

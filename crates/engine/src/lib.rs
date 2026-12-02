@@ -143,7 +143,8 @@ pub use migez_print as print;
 pub use migez_redact::Elsewhere as RedactionElsewhere;
 pub use migez_redact::codes::{CODE_SETS as REDACTION_CODE_SETS, CodeSet as RedactionCodeSet};
 pub use migez_redact::patterns::{
-    MAX_WORDS as REDACT_MAX_WORDS, PATTERNS as REDACT_PATTERNS, Pattern as RedactPattern, find as find_pattern, word_list as redact_word_list,
+    MAX_WORDS as REDACT_MAX_WORDS, PATTERN_SETS as REDACT_PATTERN_SETS, PATTERNS as REDACT_PATTERNS, Pattern as RedactPattern,
+    PatternSet as RedactPatternSet, find as find_pattern, find_any as find_patterns, word_list as redact_word_list,
 };
 pub use migez_redact::redacted_file_name;
 pub use migez_redact::sanitize::{HIDDEN, Hidden};

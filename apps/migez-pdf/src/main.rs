@@ -53,8 +53,11 @@ mod text_scale;
 #[path = "windows_manifest.rs"]
 mod windows_manifest;
 
-/// Freedesktop app id: the `.desktop` file name and the hicolor icon name.
-const APP_ID: &str = "local.migez.MigEzPdf";
+/// Freedesktop app id: the `.desktop` file name and the hicolor icon name, and the macOS bundle
+/// identifier. Pdfrp 1.3.0: `io.github.ceceys.Pdfrp`, from the repository's address, before the
+/// first macOS and Linux release (the upstream id named the project's former name). Windows
+/// doesn't use it (its file associations have ProgIDs of their own, `kurulum/pdfrp.iss`).
+const APP_ID: &str = "io.github.ceceys.Pdfrp";
 
 /// The app icon (assets/pdfrp/, 256 px): the taskbar and Alt-Tab icon, and the Dock icon on
 /// macOS; the Windows title bar's comes from the exe's own icon (build.rs).
@@ -170,7 +173,7 @@ fn migrate_legacy_folders() {
 
 /// Desktop launchers (GNOME Files, KDE Dolphin…) only recognise an app as the default handler for a
 /// mime type if its `Exec` takes URIs (`%u`/`%U`), not just paths (`%F`); the packaged `.desktop`
-/// file uses `%U` accordingly (packaging/linux/local.migez.MigEzPdf.desktop). Decode a local
+/// file uses `%U` accordingly (packaging/linux/io.github.ceceys.Pdfrp.desktop). Decode a local
 /// `file://` argument (`file:///path` or `file://localhost/path`) to a plain path here so the rest
 /// of the app, which only ever opens paths, is unaffected. Other schemes (`http://`, `mailto:`…),
 /// URIs naming another host, and plain paths pass through untouched.
@@ -378,7 +381,7 @@ fn native_options(integrated: bool, app_frame: bool, renderer: eframe::Renderer)
         .with_inner_size([1440.0, 920.0])
         .with_min_inner_size(migez_ui_egui::MIN_WINDOW_SIZE)
         .with_drag_and_drop(true)
-        // Wayland app id: matches packaging/linux/local.migez.MigEzPdf.desktop.
+        // Wayland app id: matches packaging/linux/io.github.ceceys.Pdfrp.desktop.
         .with_app_id(APP_ID);
     // eframe replaces ICON_BIG with a system-sized icon on its first active frame.
     // An explicitly empty icon disables that setter (None selects eframe's default).
@@ -492,7 +495,8 @@ fn app_creator<'a>(
         started.set(true);
         let mut app = MigezApp::new();
         // Pdfrp: Office's installed apps read in the background, and Turkish Windows OCR as
-        // the starting text recognition where Windows has it; saved settings follow.
+        // the starting text recognition where Windows has it (1.3.0, macOS and Linux: Tesseract
+        // with its Turkish data, where it is installed); saved settings follow.
         app.start_platform_services();
         // First start (or settings from before Units existed): the region's unit.
         app.units = migez_ui_egui::units::Unit::system();
@@ -510,8 +514,9 @@ fn app_creator<'a>(
         // MIGEZ_UPDATE_URL names) and starts a checked installer as the app exits. At start (once a
         // day, if Preferences allows) only in a release build of a copy that isn't portable or
         // driven through --control (an agent, a test), unless MIGEZ_UPDATE_URL names a test
-        // source; Help ▸ Check for updates… asks whenever it is chosen.
-        #[cfg(target_os = "windows")]
+        // source; Help ▸ Check for updates… asks whenever it is chosen. 1.3.0: on macOS and Linux
+        // too, with the copy's own package (the disk image, the AppImage or the Debian package),
+        // and offline translation with the helper in the package (`migez_translate::helper`).
         {
             use migez_ui_egui::updates;
             app.set_update_source(updates::UpdateSource::Environment);

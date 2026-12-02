@@ -650,6 +650,81 @@ fn redaction_search_can_match_case_and_whole_words() {
     assert_eq!((marks(&h), h.state().redact_search.found), (2, Some(2)));
 }
 
+/// A made-up page of personal data in a Turkish document; every number is invented, with check
+/// digits worked out for the test.
+const TURKISH_MEMO: &str = "TCKN 12345678950\nVKN 9876543217\nIBAN TR94 0009 9000 0000 0001 2345 67\nTel 0532 123 45 67\n\
+                            E-posta deneme@ornek.com.tr\nPlaka 34 ABC 123\nHatali 12345678951\nTarih 01.10.2026";
+
+fn memo_in(language: &'static str) -> Harness<'static, MigezApp> {
+    let memo = migez_engine::Session::new().create_from_text("memo", TURKISH_MEMO).unwrap().to_vec();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = MigezApp::new();
+        app.set_option("language", language).unwrap();
+        app.open_bytes("memo.pdf", None, memo.clone()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    h.state_mut().execute("redact.search");
+    h.run_steps(2);
+    h
+}
+
+/// The combo box showing `value`.
+fn combo<'a>(h: &'a Harness<'static, MigezApp>, value: &str) -> egui_kittest::Node<'a> {
+    h.query_all_by_role(egui::accesskit::Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(value))
+        .unwrap_or_else(|| panic!("a combo box showing {value:?}"))
+}
+
+/// In a Turkish interface Find text and redact ▸ Patterns starts on the Turkey set with all its
+/// patterns: one click marks the identity and tax numbers, the IBAN, the phone number, the
+/// e-mail address and the plate, and leaves the rest.
+#[test]
+fn a_turkish_interface_starts_patterns_on_the_turkey_set() {
+    if crate::support::skip_without_catalogs("a_turkish_interface_starts_patterns_on_the_turkey_set") {
+        return;
+    }
+    let mut h = memo_in("tr");
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Kalıplar").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::Turkey, None)), "the Turkey set, all of its patterns");
+    combo(&h, "Türkiye");
+    combo(&h, "Setteki tüm kalıplar");
+    h.get_by_label("Tümünü işaretle").click();
+    h.run_steps(3);
+    assert_eq!((marks(&h), h.state().redact_search.found), (6, Some(6)));
+    // One pattern of the set alone, picked from the list.
+    combo(&h, "Setteki tüm kalıplar").click();
+    h.run_steps(2);
+    h.get_by_label("T.C. Kimlik Numaraları").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::Turkey, Some(migez_engine::RedactPattern::TrIdentity))));
+    h.get_by_label("Tümünü işaretle").click();
+    h.run_steps(3);
+    assert_eq!((marks(&h), h.state().redact_search.found), (7, Some(1)));
+}
+
+/// In an English interface Patterns starts as it did before there were sets (General, phone
+/// numbers); picking the Turkey set picks all of its patterns.
+#[test]
+fn an_english_interface_starts_patterns_on_the_general_set() {
+    let mut h = memo_in("en");
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Patterns").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::General, Some(migez_engine::RedactPattern::Phone))));
+    combo(&h, "Phone Numbers");
+    combo(&h, "General").click();
+    h.run_steps(2);
+    h.get_by_label("Turkey").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::Turkey, None)));
+    combo(&h, "Turkey");
+    combo(&h, "All patterns in the set");
+    h.get_by_label("Mark all").click();
+    h.run_steps(3);
+    assert_eq!((marks(&h), h.state().redact_search.found), (6, Some(6)));
+}
+
 #[test]
 fn removing_hidden_information_and_sanitizing() {
     let mut h = harness();

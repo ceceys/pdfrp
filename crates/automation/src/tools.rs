@@ -5,7 +5,7 @@
 
 use serde_json::{Value, json};
 
-use migez_engine::REDACT_PATTERNS;
+use migez_engine::{REDACT_PATTERN_SETS, REDACT_PATTERNS};
 
 use crate::ToolError;
 
@@ -36,6 +36,17 @@ fn pages(what: &str) -> Value {
 /// drift from the patterns the runtime accepts.
 fn pattern_enum() -> Value {
     json!({ "type": "string", "enum": REDACT_PATTERNS.iter().map(|p| p.id()).collect::<Vec<&str>>() })
+}
+
+/// The pattern set ids, from the engine's registry, each with its patterns in the description.
+fn pattern_set_enum() -> Value {
+    let sets: Vec<String> =
+        REDACT_PATTERN_SETS.iter().map(|s| format!("{} ({})", s.id(), s.patterns().iter().map(|p| p.id()).collect::<Vec<_>>().join(", "))).collect();
+    json!({
+        "type": "string",
+        "enum": REDACT_PATTERN_SETS.iter().map(|s| s.id()).collect::<Vec<&str>>(),
+        "description": format!("Mark every match of every pattern of the set: {}.", sets.join("; ")),
+    })
 }
 
 fn path(what: &str) -> Value {
@@ -91,11 +102,12 @@ fn schema(props: Value, required: &[&str]) -> Value {
 /// Windows has recognition installed for. A pattern, not an enum: Windows' languages are the
 /// machine's (ocr_status lists them).
 fn language_schema(description: &str) -> Value {
-    let codes = migez_engine::ocr::LANGUAGES.iter().map(|(code, _)| *code).collect::<Vec<_>>().join(", ");
+    let list = |table: &[(&str, &str)]| table.iter().map(|(code, _)| *code).collect::<Vec<_>>().join(", ");
+    let (codes, tesseract) = (list(migez_engine::ocr::LANGUAGES), list(migez_engine::ocr::TESSERACT_LANGUAGES));
     json!({
         "type": "string",
         "pattern": "^[A-Za-z0-9_-]{1,35}$",
-        "description": format!("{description} ocrs and tesseract: {codes}. windows: a language tag Windows has text recognition installed for (tr, en-US, …; ocr_status lists them)."),
+        "description": format!("{description} ocrs and auto: {codes}. tesseract: {tesseract} (tr needs Tesseract's tur data). windows: a language tag Windows has text recognition installed for (tr, en-US, …; ocr_status lists them)."),
     })
 }
 
@@ -697,7 +709,7 @@ pub fn tools() -> Vec<ToolDef> {
         t(
             "redact_mark",
             "Mark for redaction",
-            "Mark content for redaction (nothing is removed until redact_apply). One of: rect [x0, y0, x1, y1] (points from the top-left of the displayed page) with page; find (text, every match); words (a list of words or phrases, every match of each; the result's matched_words says how many marks each made); pattern (phone, email, credit-card, ssn, date, iban: every match, Acrobat's Search & Redact patterns); regex (your own regular expression, every match, on the page text with words and lines separated by one space; Rust regex syntax: linear-time, no look-around or back-references, case-sensitive unless (?i), at most 1024 bytes, more than 10000 matches on one page fail the call, matches of the empty string are refused) with optional validate (luhn, mod97, iban: keep a match only if its checksum holds); whole_pages: true. find and words accept case_sensitive and whole_words (both default false). Select one page with page or multiple with pages (default all); do not pass both. rect requires page. overlay: text shown on the box once applied, or code_set (foia: U.S. FOIA (b)(1)(A)…(b)(9); privacy-act: U.S. Privacy Act (d)(5), (j)(1)…(k)(7)) with codes, shown as \"(b)(6), (b)(7)(C)\"; fill: box colour (default black). Undoable.",
+            "Mark content for redaction (nothing is removed until redact_apply). One of: rect [x0, y0, x1, y1] (points from the top-left of the displayed page) with page; find (text, every match); words (a list of words or phrases, every match of each; the result's matched_words says how many marks each made); pattern (phone, email, credit-card, ssn, date, iban: every match, Acrobat's Search & Redact patterns; the Turkey set's tr-identity: T.C. identity numbers, tr-tax-id: tax numbers (VKN), both check-digit verified, tr-iban: Turkish IBANs, tr-phone: Turkish mobile and fixed-line numbers, tr-plate: Turkish vehicle plates); pattern_set (general or tr: every pattern of the set at once, overlapping matches joined; tr also marks email); regex (your own regular expression, every match, on the page text with words and lines separated by one space; Rust regex syntax: linear-time, no look-around or back-references, case-sensitive unless (?i), at most 1024 bytes, more than 10000 matches on one page fail the call, matches of the empty string are refused) with optional validate (luhn, mod97, iban: keep a match only if its checksum holds); whole_pages: true. find and words accept case_sensitive and whole_words (both default false). Select one page with page or multiple with pages (default all); do not pass both. rect requires page. overlay: text shown on the box once applied, or code_set (foia: U.S. FOIA (b)(1)(A)…(b)(9); privacy-act: U.S. Privacy Act (d)(5), (j)(1)…(k)(7)) with codes, shown as \"(b)(6), (b)(7)(C)\"; fill: box colour (default black). Undoable.",
         )
         .with(schema(
             json!({
@@ -709,6 +721,7 @@ pub fn tools() -> Vec<ToolDef> {
                 "case_sensitive": { "type": "boolean", "description": "Match letter case for find or words (default false)." },
                 "whole_words": { "type": "boolean", "description": "Match whole words for find or words (default false)." },
                 "pattern": pattern_enum(),
+                "pattern_set": pattern_set_enum(),
                 "regex": { "type": "string", "minLength": 1, "maxLength": 1024, "description": "Regular expression (Rust regex syntax), at most 1024 bytes (maxLength counts characters, the limit is bytes); every match is marked." },
                 "validate": { "type": "string", "enum": ["luhn", "mod97", "iban"], "description": "With regex: keep a match only if its checksum is valid (spaces and hyphens ignored)." },
                 "whole_pages": { "type": "boolean" },

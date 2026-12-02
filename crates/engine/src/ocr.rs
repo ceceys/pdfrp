@@ -89,33 +89,44 @@ pub fn plausible_language(code: &str) -> bool {
     (1..=35).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
+/// Pdfrp 1.3.0: the languages Pdfrp asks Tesseract for: English, and Turkish (Tesseract's `tur`
+/// data), which the built-in engine can't read and which macOS and Linux read through Tesseract.
+pub const TESSERACT_LANGUAGES: &[(&str, &str)] = &[("en", "English"), ("tr", "Turkish")];
+
 /// The languages `engine` reads, as (code, name) pairs for a language picker: for the Windows
 /// engine the recognition languages Windows has installed (Windows tags, named in Windows' display
-/// language: `("tr", "Türkçe")`); for the others [`LANGUAGES`]. Empty for the Windows engine
-/// where it has no language (or off Windows). The Windows list is remembered for 30 seconds.
+/// language: `("tr", "Türkçe")`); for Tesseract [`TESSERACT_LANGUAGES`]; for the others
+/// [`LANGUAGES`]. Empty for the Windows engine where it has no language (or off Windows). The
+/// Windows list is remembered for 30 seconds.
 pub fn engine_languages(engine: EngineChoice) -> Vec<(String, String)> {
+    let list = |table: &[(&str, &str)]| table.iter().map(|(code, name)| ((*code).to_string(), (*name).to_string())).collect();
     match engine {
         EngineChoice::Windows => windows_languages(),
-        EngineChoice::Ocrs | EngineChoice::Tesseract | EngineChoice::Auto => {
-            LANGUAGES.iter().map(|(code, name)| ((*code).to_string(), (*name).to_string())).collect()
-        }
+        EngineChoice::Tesseract => list(TESSERACT_LANGUAGES),
+        EngineChoice::Ocrs | EngineChoice::Auto => list(LANGUAGES),
     }
 }
 
 /// Why `engine` can't read `language`, said before a job starts: for the Windows engine, the
-/// language Windows has no recognition installed for and the Windows setting that installs it.
-/// `None` when it can, and for the other engines (their language lists are fixed). The answer
-/// is remembered for 30 seconds, so an interface may ask every frame.
+/// language Windows has no recognition installed for and the Windows setting that installs it;
+/// for Tesseract (1.3.0), the language whose data the Tesseract found here lacks (`tur` for
+/// Turkish). `None` when it can, for the other engines (their language lists are fixed), and for
+/// Tesseract while it hasn't been found yet (its own unavailability says that). Never waits: the
+/// Windows answer is remembered for 30 seconds and Tesseract's is its remembered probe, so an
+/// interface may ask every frame.
 pub fn language_problem(engine: EngineChoice, language: &str) -> Option<String> {
     match engine {
         EngineChoice::Windows => windows_language(language).err(),
-        EngineChoice::Ocrs | EngineChoice::Tesseract | EngineChoice::Auto => None,
+        EngineChoice::Tesseract => tesseract_language_problem(language),
+        EngineChoice::Ocrs | EngineChoice::Auto => None,
     }
 }
 
 /// The engine and language a desktop that reads Turkish starts with: Windows OCR and `tr`, when
-/// Windows has Turkish recognition installed. `None` elsewhere, where the usual default (ocrs,
-/// English) stands. Asks Windows, so call it once (the app does at startup), not every frame.
+/// Windows has Turkish recognition installed. 1.3.0, macOS and Linux: Tesseract and `tr`, when a
+/// Tesseract is found and has its Turkish data. `None` otherwise, where the usual default
+/// (ocrs, English) stands. Asks Windows or starts Tesseract, so call it once (the app does at
+/// startup), not every frame; off Windows it waits at most [`TURKISH_PROBE_WAIT`].
 pub fn turkish_default() -> Option<(EngineChoice, String)> {
     #[cfg(windows)]
     {
@@ -123,10 +134,82 @@ pub fn turkish_default() -> Option<(EngineChoice, String)> {
             .ok()
             .map(|_| (EngineChoice::Windows, migez_ocr_windows::DEFAULT_LANGUAGE.to_string()))
     }
-    #[cfg(not(windows))]
+    #[cfg(all(not(windows), not(target_arch = "wasm32")))]
+    {
+        tesseract_turkish(TURKISH_PROBE_WAIT)
+    }
+    #[cfg(target_arch = "wasm32")]
     {
         None
     }
+}
+
+/// How long the app's start waits for Tesseract's answer (`--list-langs`) off Windows: plenty for
+/// a working program, short enough that one that hangs doesn't hold the window up. The probe
+/// goes on in the background and its answer is remembered for the session.
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(windows, allow(dead_code))]
+pub const TURKISH_PROBE_WAIT: Duration = Duration::from_secs(3);
+
+/// Tesseract reading Turkish, when a Tesseract is found (`MIGEZ_TESSERACT`, else the PATH) and
+/// answers within `wait` with its Turkish data (`tur`) among its languages; `None` otherwise.
+/// The probe runs on a thread of its own and fills the cache [`tesseract_engine`] keeps.
+#[cfg(not(target_arch = "wasm32"))]
+#[cfg_attr(windows, allow(dead_code))]
+fn tesseract_turkish(wait: Duration) -> Option<(EngineChoice, String)> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let probe = std::thread::Builder::new().name("migez-tesseract-turkish".into()).spawn(move || {
+        let configured = std::env::var_os("MIGEZ_TESSERACT").map(|v| v.to_string_lossy().into_owned());
+        let languages = tesseract_engine(configured.as_deref()).map(|t| t.languages()).unwrap_or_default();
+        let _ = tx.send(languages);
+    });
+    if probe.is_err() {
+        return None;
+    }
+    let languages = rx.recv_timeout(wait).ok()?;
+    tesseract_lacks(&languages, "tr").is_none().then(|| (EngineChoice::Tesseract, "tr".to_string()))
+}
+
+/// [`language_problem`] for Tesseract: the Tesseract found here (the remembered probe, which
+/// [`tesseract_engine_now`] refreshes in the background) lacks the data for `language`.
+#[cfg(not(target_arch = "wasm32"))]
+fn tesseract_language_problem(language: &str) -> Option<String> {
+    let configured = std::env::var_os("MIGEZ_TESSERACT").map(|v| v.to_string_lossy().into_owned());
+    let Probe::Known(Some(engine)) = tesseract_engine_now(configured.as_deref()) else { return None };
+    tesseract_lacks(&engine.languages(), language)
+}
+
+/// The web build has no Tesseract, and no language of its to lack.
+#[cfg(target_arch = "wasm32")]
+fn tesseract_language_problem(language: &str) -> Option<String> {
+    let _ = language;
+    None
+}
+
+/// The name of Tesseract's data for `language` (`tr` → `tur`), as its packages name it; `eng` for
+/// a language Pdfrp doesn't ask Tesseract for (it asks for English then).
+pub fn tesseract_data_name(language: &str) -> &'static str {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        migez_ocr::tesseract::language_code(language)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = language;
+        "eng"
+    }
+}
+
+/// Why a Tesseract that reported `installed` (`--list-langs` codes: `eng`, `tur`) can't read
+/// `language`: it has no data for it. Names the package that installs it.
+#[cfg(not(target_arch = "wasm32"))]
+fn tesseract_lacks(installed: &[(String, String)], language: &str) -> Option<String> {
+    let wanted = migez_ocr::tesseract::language_code(language);
+    (!installed.iter().any(|(code, _)| code == wanted)).then(|| {
+        format!(
+            "Tesseract has no {wanted} language data installed, so it can't read {language}: install it (Debian and Ubuntu: tesseract-ocr-{wanted}; Fedora: tesseract-langpack-{wanted}; Homebrew: tesseract-lang), or choose another language"
+        )
+    })
 }
 
 /// The Windows engine, built once and shared: it remembers Windows' installed-language list for
@@ -1606,7 +1689,8 @@ mod tests {
         assert!(!status.available && status.why_not.as_deref() == Some(klingon.as_str()), "{status:?}");
         assert_eq!(language_problem(EngineChoice::Windows, "tlh").as_deref(), Some(klingon.as_str()));
         assert_eq!(language_problem(EngineChoice::Ocrs, "tlh"), None, "the other engines have fixed lists");
-        if turkish_default().is_none() {
+        // Off Windows the Turkish default is Tesseract's, when it has the data (1.3.0).
+        if turkish_default().is_none_or(|(engine, _)| engine != EngineChoice::Windows) {
             eprintln!("skipped the Turkish half: Windows has no Turkish text recognition here");
             assert!(cfg!(windows) || engine_unavailable_reason(EngineChoice::Windows).is_some());
             return;
@@ -1619,6 +1703,45 @@ mod tests {
         assert!(engine_languages(EngineChoice::Windows).iter().any(|(code, _)| code.to_ascii_lowercase().starts_with("tr")));
         assert_eq!(engine_unavailable_reason(EngineChoice::Windows), None);
         assert_eq!(turkish_default(), Some((EngineChoice::Windows, "tr".to_string())));
+    }
+
+    /// Pdfrp 1.3.0: Tesseract is offered English and Turkish; the built-in engine and Automatic
+    /// keep the built-in list (its models read no Turkish letters).
+    #[test]
+    fn tesseract_is_offered_turkish_and_the_builtin_engine_is_not() {
+        let codes = |engine| engine_languages(engine).into_iter().map(|(code, _)| code).collect::<Vec<_>>();
+        assert_eq!(codes(EngineChoice::Tesseract), ["en", "tr"]);
+        assert_eq!(codes(EngineChoice::Ocrs), ["en"]);
+        assert_eq!(codes(EngineChoice::Auto), ["en"]);
+        // Each reaches Tesseract as its own data, not the fallback to English.
+        assert_eq!(migez_ocr::tesseract::language_code("en"), "eng");
+        assert_eq!(migez_ocr::tesseract::language_code("tr"), "tur");
+    }
+
+    /// Pdfrp 1.3.0: a Tesseract without the data for the chosen language says which package
+    /// installs it, before a job starts; with the data it says nothing.
+    #[test]
+    fn a_tesseract_without_the_languages_data_names_its_package() {
+        let listed = |codes: &[&str]| codes.iter().map(|c| ((*c).to_string(), (*c).to_string())).collect::<Vec<_>>();
+        let why = tesseract_lacks(&listed(&["eng", "osd"]), "tr").expect("no tur data");
+        assert!(why.contains("tur") && why.contains("tesseract-ocr-tur") && why.contains("tesseract-lang"), "{why}");
+        assert_eq!(tesseract_lacks(&listed(&["eng", "tur"]), "tr"), None);
+        assert_eq!(tesseract_lacks(&listed(&["eng"]), "en"), None);
+        assert!(tesseract_lacks(&[], "en").is_some(), "a Tesseract with no data reads nothing");
+        assert_eq!(language_problem(EngineChoice::Ocrs, "tr"), None, "the built-in engine's list is fixed");
+    }
+
+    /// Pdfrp 1.3.0: off Windows the starting engine is Tesseract reading Turkish exactly when the
+    /// Tesseract found here has its Turkish data; otherwise nothing changes (ocrs, English).
+    #[test]
+    fn tesseract_with_turkish_data_is_the_turkish_default_off_windows() {
+        let configured = std::env::var_os("MIGEZ_TESSERACT").map(|v| v.to_string_lossy().into_owned());
+        let reads_turkish = tesseract_engine(configured.as_deref()).is_some_and(|t| tesseract_lacks(&t.languages(), "tr").is_none());
+        let found = tesseract_turkish(Duration::from_secs(60));
+        assert_eq!(found, reads_turkish.then(|| (EngineChoice::Tesseract, "tr".to_string())));
+        if !cfg!(windows) {
+            assert_eq!(turkish_default(), found, "the app's start asks the same");
+        }
     }
 
     /// Settings default to today's behavior: ocrs, PrimaryOnly, no preprocessing, searchable.

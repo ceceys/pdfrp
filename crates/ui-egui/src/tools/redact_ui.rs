@@ -4,7 +4,9 @@
 //! confirmation, as Acrobat asks) or clear them.
 
 use egui::{Color32, CornerRadius, Pos2, Rect, Stroke};
-use migez_engine::{Edit, NewAnnotation, REDACT_PATTERNS, REDACTION_CODE_SETS, RedactPattern, RedactionCodeSet, Rgb, Shape, Style, rect_quad};
+use migez_engine::{
+    Edit, NewAnnotation, REDACT_PATTERN_SETS, REDACTION_CODE_SETS, RedactPattern, RedactPatternSet, RedactionCodeSet, Rgb, Shape, Style, rect_quad,
+};
 use migez_render::DocInfo;
 
 use crate::canvas::{DocView, PageToolContext, PageXform};
@@ -201,7 +203,10 @@ pub struct SearchDraft {
     pub words: String,
     pub case_sensitive: bool,
     pub whole_words: bool,
-    pub pattern: RedactPattern,
+    /// The pattern set and the pattern picked in it (`None`: every pattern of the set). `None`
+    /// until the dialog first shows or searches, when the interface language picks it
+    /// ([`SearchDraft::patterns`]).
+    pub patterns: Option<(RedactPatternSet, Option<RedactPattern>)>,
     /// The result of the last search (matches marked), shown in the dialog.
     pub found: Option<usize>,
 }
@@ -214,9 +219,31 @@ impl Default for SearchDraft {
             words: String::new(),
             case_sensitive: false,
             whole_words: false,
-            pattern: RedactPattern::Phone,
+            patterns: None,
             found: None,
         }
+    }
+}
+
+impl SearchDraft {
+    /// The pattern set and pattern to search with: as picked, or else the set the interface
+    /// `language` starts with ([`RedactPatternSet::for_language`]: Turkey for Turkish) and that
+    /// set's first pick.
+    pub fn patterns(&mut self, language: &str) -> (RedactPatternSet, Option<RedactPattern>) {
+        *self.patterns.get_or_insert_with(|| {
+            let set = RedactPatternSet::for_language(language);
+            (set, first_pick(set))
+        })
+    }
+}
+
+/// What a pattern set starts with when it is picked: every pattern of the Turkey set (the set is
+/// meant to be used as a whole); the General set's first
+/// pattern, phone numbers, as before there were sets.
+pub fn first_pick(set: RedactPatternSet) -> Option<RedactPattern> {
+    match set {
+        RedactPatternSet::Turkey => None,
+        RedactPatternSet::General => set.patterns().first().copied(),
     }
 }
 
@@ -293,6 +320,7 @@ impl MigezApp {
     /// Mark every match of the search draft on every page; returns how many were marked.
     pub fn redact_search(&mut self) -> usize {
         let Some((_, id)) = self.active_ids() else { return 0 };
+        let (set, pick) = self.redact_search.patterns(crate::i18n::current().code());
         let Some(doc) = self.session.get(id) else { return 0 };
         let d = self.redact_search.clone();
         let needles = match d.mode {
@@ -311,7 +339,10 @@ impl MigezApp {
             let out = r.render(migez_render::RenderRequest { page, kind: migez_render::RequestKind::Text, scale: 1.0, ..Default::default() });
             let Some(text) = out.text else { continue };
             let hits = match d.mode {
-                SearchMode::Patterns => text.find_with(|c| migez_engine::find_pattern(d.pattern, c)),
+                SearchMode::Patterns => match pick {
+                    Some(p) => text.find_with(|c| migez_engine::find_pattern(p, c)),
+                    None => text.find_with(|c| migez_engine::find_patterns(set.patterns(), c)),
+                },
                 _ => needles.iter().flat_map(|w| text.find_opts(w, d.case_sensitive, d.whole_words)).collect(),
             };
             for h in hits {
@@ -411,13 +442,38 @@ pub(crate) fn search_body(ui: &mut egui::Ui, d: &mut SearchDraft, t: &Tokens) ->
     });
     ui.add_space(6.0);
     widgets::radio_value(ui, &mut d.mode, SearchMode::Patterns, tl!("Patterns"));
+    let (mut set, mut pick) = d.patterns(crate::i18n::current().code());
     ui.add_enabled_ui(d.mode == SearchMode::Patterns, |ui| {
-        craft_ui::ComboBox::from_id_salt("redact-pattern").selected_text(tl!(d.pattern.label())).width(240.0).show_ui(ui, |ui| {
-            for p in REDACT_PATTERNS {
-                ui.selectable_value(&mut d.pattern, p, tl!(p.label()));
-            }
+        // The set, then one of its patterns or all of them, on one row as wide as the fields above.
+        ui.horizontal(|ui| {
+            craft_ui::ComboBox::from_id_salt("redact-pattern-set")
+                .selected_text(tl!(set.label()))
+                .width(110.0)
+                .show_ui(ui, |ui| {
+                    for s in REDACT_PATTERN_SETS {
+                        if ui.selectable_label(set == s, tl!(s.label())).clicked() && set != s {
+                            set = s;
+                            pick = first_pick(s);
+                        }
+                    }
+                })
+                .response
+                .accessible_name(tl!("Pattern set"));
+            let shown = pick.map_or(tl!("All patterns in the set"), |p| tl!(p.label()));
+            craft_ui::ComboBox::from_id_salt("redact-pattern")
+                .selected_text(shown)
+                .width(258.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut pick, None, tl!("All patterns in the set"));
+                    for &p in set.patterns() {
+                        ui.selectable_value(&mut pick, Some(p), tl!(p.label()));
+                    }
+                })
+                .response
+                .accessible_name(tl!("Pattern"));
         });
     });
+    d.patterns = Some((set, pick));
     ui.add_space(6.0);
     ui.label(egui::RichText::new(tl!("Text in images isn't found; recognise text (OCR) first.")).small().color(t.text_faint));
     if let Some(n) = d.found {
@@ -725,6 +781,20 @@ mod tests {
             h.run_steps(2);
             assert_eq!(*h.state(), PagesDraft { current: false, from: 5, to: expected }, "typed {typed:?}");
         }
+    }
+
+    /// The interface language picks the pattern set the first time it is asked for (Turkish:
+    /// Turkey, all of its patterns; others: General, phone numbers); after that it stays.
+    #[test]
+    fn the_pattern_set_follows_the_interface_language_until_it_is_picked() {
+        let mut d = SearchDraft::default();
+        assert_eq!(d.patterns("tr"), (RedactPatternSet::Turkey, None));
+        assert_eq!(d.patterns("en"), (RedactPatternSet::Turkey, None), "kept once picked");
+        for language in ["en", "de", "az", ""] {
+            assert_eq!(SearchDraft::default().patterns(language), (RedactPatternSet::General, Some(RedactPattern::Phone)), "{language:?}");
+        }
+        assert_eq!(first_pick(RedactPatternSet::General), Some(RedactPattern::Phone));
+        assert_eq!(first_pick(RedactPatternSet::Turkey), None);
     }
 
     /// The dialog with its OK result kept: (draft, OK pressed).

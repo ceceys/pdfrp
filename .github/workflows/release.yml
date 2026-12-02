@@ -1,60 +1,170 @@
-# Pdfrp sürümü: `v1.2.3` biçiminde bir etiket gönderilince Windows kurulum dosyasını derler ve
-# GitHub Releases'ta "Pdfrp 1.2.3" başlıklı sürümü iki dosyayla yayımlar:
-#   Pdfrp Kurulum 1.2.3.exe   (Inno Setup 6, kurulum/pdfrp.iss)
-#   SHA256SUMS.txt                 (programın güncelleme denetimi kurulumu bununla doğrular)
+# Pdfrp sürümü: `v1.2.3` biçiminde bir etiket gönderilince Windows, Linux ve macOS paketlerini
+# derler ve GitHub Releases'ta "Pdfrp 1.2.3" başlıklı sürümü şu dosyalarla yayımlar:
+#   Pdfrp Kurulum 1.2.3.exe          Windows 10/11, 64 bit (Inno Setup 6, kurulum/pdfrp.iss);
+#                                    GitHub dosyayı Pdfrp.Kurulum.1.2.3.exe adıyla saklar
+#   Pdfrp-1.2.3-x86_64.AppImage      Linux, x86_64, her dağıtım (glibc 2.35 ve üstü)
+#   Pdfrp-1.2.3-x86_64.AppImage.zsync  AppImage'ın fark güncellemesi (AppImageUpdate vb.)
+#   pdfrp_1.2.3_amd64.deb            Debian, Ubuntu ve türevleri, x86_64
+#   Pdfrp-1.2.3-macos-aarch64.dmg    macOS 11 ve üstü, Apple işlemcili (M1 ve sonrası)
+#   Pdfrp-1.2.3-macos-x86_64.dmg     macOS 11 ve üstü, Intel işlemcili
+#   SHA256SUMS.txt                   yukarıdaki dosyaların hepsi (programın güncelleme denetimi
+#                                    paketini bununla doğrular)
+# Dosya adları programın güncelleme denetiminin aradığı adlardır (crates/update/src/package.rs).
 #
-# Araç zinciri: x86_64-pc-windows-msvc. windows-latest'te Visual Studio Build Tools ve Windows SDK
-# (rc.exe) hazır geliyor, Rust'ın Windows'taki birincil hedefi bu, ve üst kaynak sürümlerini de
-# MSVC ile derliyordu (packaging/windows/package.ps1). Yerelde kullanılan GNU araç zinciri
-# (WinLibs MinGW) koşucuda hazır değil; indirilip kurulması ek bir dış kaynak ve kırılma noktası
-# olurdu. C çalışma zamanı statik bağlanır (+crt-static): kurulum Visual C++ yeniden dağıtılabilir
-# paketini istemez.
+# Akış (1.3.0): `hazirla` sürüm numaralarını denetler ve taslak (draft) bir sürüm açar; `windows`,
+# `linux` ve `macos` işleri paketlerini derleyip taslağa yükler; `yayimla` bütün paketleri indirip
+# SHA256SUMS.txt'yi yazar, yükler ve sürümü "Latest" olarak yayımlar. Bir iş düşerse sürüm taslak
+# kalır, kullanıcılar onu görmez; yeniden çalıştırılan iş dosyasının yerine yenisini koyar
+# (--clobber). Elle başlatılan deneme (workflow_dispatch) aynı derlemeleri ve denetimleri yapar,
+# hiçbir şey yayımlamaz. "Latest" işareti yalnız uygulama sürümlerindedir: dil modüllerinin sürümü
+# (models-v3.0) hiçbir zaman "Latest" yapılmaz (kurulum/ceviri-modelleri.ps1, --latest=false);
+# güncelleme denetimi ve AppImage'ın güncelleme bilgisi releases/latest'i okur.
 #
-# Derleme yerel sürüm derlemesiyle aynı ayarlarla yapılır: LTO kapalı, 16 kod üretim birimi.
-# Çeviriler depodaki i18n/ klasöründen gömülür; craft-fonts kullanılmaz (NOTICE).
+# Windows: araç zinciri x86_64-pc-windows-msvc. windows-latest'te Visual Studio Build Tools ve
+# Windows SDK (rc.exe) hazır geliyor, Rust'ın Windows'taki birincil hedefi bu, ve üst kaynak
+# sürümlerini de MSVC ile derliyordu (packaging/windows/package.ps1). Yerelde kullanılan GNU araç
+# zinciri (WinLibs MinGW) koşucuda hazır değil; indirilip kurulması ek bir dış kaynak ve kırılma
+# noktası olurdu. C çalışma zamanı statik bağlanır (+crt-static): kurulum Visual C++ yeniden
+# dağıtılabilir paketini istemez.
 #
-# 1.2.0: çevrimdışı çevirinin yardımcısı pdfrp-ceviri iki kez derlenir (AVX2 ve portable) ve
-# kurulumda ceviri\avx2\ ile ceviri\portable\ altına girer. FXTRANSLATE_REQUIRE_SIMD=1: fxtranslate'in
-# C++ AVX2 çekirdeği derlenemezse derleme durur (yoksa sessizce skaler çekirdeğe düşerdi).
-# CXXSTDLIB_STATIC=1: GNU'da C++ kitaplığını gömer; MSVC'de C++ kitaplığı C çalışma zamanıyla
-# birlikte zaten statiktir (+crt-static). MSVC'de AVX2 bayrağı /arch:AVX2'dir (vendor/fxtranslate
-# build.rs yaması). Bu yol yerelde (GNU araç zinciri) sınanamadı; ilk sınaması bu iş akışıdır.
-# Dil modülleri kuruluma girmez: "models-v3.0" Release'inden kullanıcı onaylayınca indirilir.
+# Linux (1.3.0): Ubuntu 22.04'te derlenir (glibc 2.35), daha yeni dağıtımlarda da çalışır.
+# packaging/linux/package.sh AppImage'ı ve .deb'i yapar: .deb için dpkg-deb (Ubuntu'da hazır),
+# AppImage için appimagetool ve çalışma zamanı (betik SHA-256 ile sabitlenmiş sürümleri indirir).
+#
+# macOS (1.3.0): Apple işlemcili koşucuda iki ayrı derleme: aarch64 ve x86_64 (Intel, çapraz
+# derleme; koşucuda çalıştırılmaz). Apple Developer hesabı yok: uygulama ad-hoc imzalanır, noter
+# onayı (notarization) almaz; kullanıcı ilk açılışta Gatekeeper'ı bir kez geçer
+# (docs/mac-linux-kurulum.md). APPLE_CERTIFICATE sırrı eklenirse packaging/macos/import-cert.sh
+# Developer ID kimliğini alır ve package.sh imzalar; APPLE_ID, APPLE_PASSWORD ve APPLE_TEAM_ID de
+# varsa noter onayına gönderir. Sır yoksa bu adımlar atlanır.
+#
+# Bütün platformlarda derleme yerel sürüm derlemesiyle aynı ayarlarla yapılır: LTO kapalı, 16 kod
+# üretim birimi. Çeviriler depodaki i18n/ klasöründen gömülür; craft-fonts kullanılmaz (NOTICE).
+#
+# Çevrimdışı çevirinin yardımcısı pdfrp-ceviri her platformda iki kez derlenir: işlemcinin SIMD
+# çekirdeğiyle (x86_64: AVX2; aarch64: i8mm, Apple M2 ve sonrası) ve portable. Pdfrp işlemcinin
+# çalıştırabildiğini başlatır (crates/translate/src/helper.rs). FXTRANSLATE_REQUIRE_SIMD=1:
+# fxtranslate'in C++ SIMD çekirdeği derlenemezse derleme durur (yoksa sessizce skaler çekirdeğe
+# düşerdi). CXXSTDLIB_STATIC=1: GNU'da C++ kitaplığını gömer; MSVC'de C++ kitaplığı C çalışma
+# zamanıyla birlikte zaten statiktir (+crt-static). MSVC'de AVX2 bayrağı /arch:AVX2'dir
+# (vendor/fxtranslate build.rs yaması). Dil modülleri pakete girmez: "models-v3.0" Release'inden
+# kullanıcı onaylayınca indirilir. Linux ve macOS paketleri OCR modellerini de taşır
+# (cargo xtask models, ATTRIBUTION.toml'daki SHA-256'larla); Tesseract yoksa yerleşik motor okur.
 #
 # Eylemler sürüm etiketiyle değil, işleme (commit) SHA'sıyla sabitlenir; yorumdaki sürüm yalnız
 # okuyan içindir. Depo alındıktan sonra GitHub jetonu diske yazılmaz (persist-credentials: false):
-# derleme betikleri onu okuyamaz; jeton yalnız son adımda (Sürümü yayımla) ortam değişkeniyle verilir.
+# derleme betikleri onu okuyamaz; jeton yalnız sürüme dosya yükleyen adımlara ortam değişkeniyle
+# verilir. Apple sırları yalnız imza ve paketleme adımlarına verilir; o adımlarda bağımlılık
+# derlenmez (derleme önceki adımlarda biter).
 
 name: Sürüm
 
 on:
   push:
     tags: ['v*']
+    # Deneme dalları (deneme/...): gönderilince deneme çalıştırması başlar, hiçbir şey yayımlanmaz.
+    branches: ['deneme/**']
+  # Deneme (1.3.0): Actions sekmesinden elle, herhangi bir dalda. Bütün paketleri derler ve
+  # denetler, hiçbir şey yayımlamaz: sürüm açılmaz, dosya yüklenmez, "Latest" değişmez. Sürüm
+  # numarası etiketten değil Cargo.toml'dan okunur.
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  # Etiket adı betiğe yapıştırılmaz, ortam değişkeninden okunur.
+  TAG: ${{ github.ref_name }}
+  RUST_TOOLCHAIN: '1.100.0'
+  # Sürüm derlemesi çevirisiz exe üretmesin.
+  MIGEZ_I18N_REQUIRED: '1'
+  # Yerel -HizliSurum ile aynı: LTO kapalı, 16 kod üretim birimi.
+  CARGO_PROFILE_RELEASE_LTO: 'off'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+
 jobs:
-  release:
+  hazirla:
+    name: Sürüm numaraları ve taslak sürüm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.surum.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Sürüm numaralarını denetle
+        id: surum
+        run: |
+          $inPkg = $false; $cargo = $null
+          foreach ($line in Get-Content Cargo.toml) {
+            if ($line -match '^\s*\[') { $inPkg = ($line.Trim() -eq '[workspace.package]'); continue }
+            if ($inPkg -and $line -match '^\s*version\s*=\s*"([^"]+)"') { $cargo = $Matches[1]; break }
+          }
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            $tag = $env:TAG
+            if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Etiket v1.2.3 biçiminde olmalı: $tag" }
+            $version = $Matches[1]
+          } else {
+            # Deneme: etiket yok; Cargo.toml'un sürümü.
+            $version = $cargo
+          }
+          $iss = (Select-String -Path kurulum/pdfrp.iss -Pattern '#define AppVersion "([^"]+)"').Matches[0].Groups[1].Value
+          "Etiket/deneme $version, Cargo $cargo, kurulum $iss"
+          if ($cargo -ne $version -or $iss -ne $version) { throw "Etiket, Cargo.toml ve kurulum/pdfrp.iss aynı sürümü söylemeli." }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Taslak sürümü aç
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.surum.outputs.version }}
+        run: |
+          $v = $env:VERSION
+          $notes = @"
+          **Windows 10/11 (64 bit):** ``Pdfrp Kurulum $v.exe`` (indirilen dosyanın adı ``Pdfrp.Kurulum.$v.exe`` olabilir).
+
+          **Linux (x86_64):** ``Pdfrp-$v-x86_64.AppImage`` (her dağıtım; çalıştırılabilir yapıp açın) ya da ``pdfrp_${v}_amd64.deb`` (Debian, Ubuntu ve türevleri).
+
+          **macOS 11 ve üstü:** Apple işlemcili Mac için ``Pdfrp-$v-macos-aarch64.dmg``, Intel işlemcili Mac için ``Pdfrp-$v-macos-x86_64.dmg``. Uygulama Apple'ın noter onayından geçmediği için ilk açılışta macOS bir kez onay ister; adımlar: https://github.com/ceceys/pdfrp/blob/v$v/docs/mac-linux-kurulum.md
+
+          Dosyaları ``SHA256SUMS.txt`` ile doğrulayabilirsiniz (Windows: ``Get-FileHash -Algorithm SHA256``; Linux: ``sha256sum``; macOS: ``shasum -a 256``). Yüklü Pdfrp bu sürümü Yardım > Güncellemeleri denetle… ile ya da açılıştaki denetimle bulur.
+          "@
+          $notes = ($notes -split "`n" | ForEach-Object { $_.TrimStart() }) -join "`n"
+          gh release view $env:TAG *> $null
+          if ($LASTEXITCODE -eq 0) {
+            "Sürüm $env:TAG zaten var (taslak ya da yayımlanmış); paketler onun üzerine yüklenecek."
+          } else {
+            gh release create $env:TAG --draft --verify-tag --title "Pdfrp $v" --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "gh release create çıkış kodu $LASTEXITCODE" }
+          }
+
+  windows:
+    name: Windows
+    needs: hazirla
     runs-on: windows-latest
     timeout-minutes: 240
+    permissions:
+      contents: write
     env:
-      CARGO_TERM_COLOR: always
-      CARGO_INCREMENTAL: '0'
-      # Etiket adı betiğe yapıştırılmaz, ortam değişkeninden okunur.
-      TAG: ${{ github.ref_name }}
-      RUST_TOOLCHAIN: '1.100.0'
+      VERSION: ${{ needs.hazirla.outputs.version }}
       TARGET: x86_64-pc-windows-msvc
-      # Sürüm derlemesi çevirisiz ya da simgesiz exe üretmesin.
-      MIGEZ_I18N_REQUIRED: '1'
+      # Sürüm derlemesi simgesiz exe üretmesin.
       MIGEZ_REQUIRE_WINRES: '1'
-      # Yerel -HizliSurum ile aynı: LTO kapalı, 16 kod üretim birimi.
-      CARGO_PROFILE_RELEASE_LTO: 'off'
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-C target-feature=+crt-static'
       # 1.2.0: çeviri yardımcısının AVX2 çekirdeği derlenmeli; C++ kitaplığı exe'ye gömülür.
       FXTRANSLATE_REQUIRE_SIMD: '1'
@@ -67,21 +177,6 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
           persist-credentials: false
-
-      - name: Sürüm numaralarını denetle
-        run: |
-          $tag = $env:TAG
-          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Etiket v1.2.3 biçiminde olmalı: $tag" }
-          $version = $Matches[1]
-          $inPkg = $false; $cargo = $null
-          foreach ($line in Get-Content Cargo.toml) {
-            if ($line -match '^\s*\[') { $inPkg = ($line.Trim() -eq '[workspace.package]'); continue }
-            if ($inPkg -and $line -match '^\s*version\s*=\s*"([^"]+)"') { $cargo = $Matches[1]; break }
-          }
-          $iss = (Select-String -Path kurulum/pdfrp.iss -Pattern '#define AppVersion "([^"]+)"').Matches[0].Groups[1].Value
-          "Etiket $version, Cargo $cargo, kurulum $iss"
-          if ($cargo -ne $version -or $iss -ne $version) { throw "Etiket, Cargo.toml ve kurulum/pdfrp.iss aynı sürümü söylemeli." }
-          "VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Rust araç zinciri
         run: |
@@ -164,17 +259,325 @@ jobs:
           & $iscc "/DSurum=$PWD\target\$env:TARGET\release" "/DCeviri=$PWD\dist\ceviri" "/DAppVersion=$env:VERSION" kurulum\pdfrp.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC çıkış kodu $LASTEXITCODE" }
 
-      - name: SHA256SUMS.txt
+      - name: Taslak sürüme yükle
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           $name = "Pdfrp Kurulum $env:VERSION.exe"
-          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath "setup/$name").Hash.ToLowerInvariant()
-          [IO.File]::WriteAllText("$PWD/setup/SHA256SUMS.txt", "$hash  $name`n", [Text.UTF8Encoding]::new($false))
-          Get-Content setup/SHA256SUMS.txt
+          gh release upload $env:TAG "setup/$name#$name" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload çıkış kodu $LASTEXITCODE" }
+
+  linux:
+    name: Linux (x86_64)
+    needs: hazirla
+    runs-on: ubuntu-22.04
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.hazirla.outputs.version }}
+      TARGET: x86_64-unknown-linux-gnu
+      FXTRANSLATE_REQUIRE_SIMD: '1'
+      CXXSTDLIB_STATIC: '1'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      # egui/winit'in derleme başlıkları (üst kaynağın ci.yml'iyle aynı), AppImage'ın .zsync'i için
+      # zsyncmake, paket denetimleri için desktop-file-validate, appstreamcli ve xmllint.
+      - name: Sistem paketleri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libwayland-dev libx11-dev libxrandr-dev libxi-dev libgl1-mesa-dev libgtk-3-dev \
+            zsync desktop-file-utils appstream libxml2-utils
+
+      - name: Rust araç zinciri
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "$TARGET"
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+
+      - name: Cargo önbelleği
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Bağımlılıkları indir
+        run: cargo fetch --locked
+
+      - name: Güncelleme denetiminin ve çevirinin sınamaları
+        run: cargo test --locked --offline -p migez-update -p migez-translate -p pdfrp-ceviri
+
+      - name: Sürüm derlemesi
+        run: |
+          cargo build --release --locked --offline -p migez-pdf -p migez-cli
+          ./target/release/migez-cli --version
+          ./target/release/migez-pdf --version | tee /tmp/surum.txt
+          grep -q "$VERSION" /tmp/surum.txt || { echo "migez-pdf --version $VERSION demiyor" >&2; exit 1; }
+
+      # İki derleme aynı adı üretir; her biri dist/ceviri/<tür>/ altına kopyalanır ve durumu sorulur.
+      - name: Çeviri yardımcısı (AVX2 ve portable)
+        run: |
+          for tur in avx2 portable; do
+            ozellik=()
+            if [[ "$tur" = portable ]]; then ozellik=(--no-default-features --features portable); fi
+            cargo build --release --locked --offline -p pdfrp-ceviri "${ozellik[@]}"
+            mkdir -p "dist/ceviri/$tur"
+            cp target/release/pdfrp-ceviri "dist/ceviri/$tur/pdfrp-ceviri"
+            durum="$(echo '{"op":"status"}' | "dist/ceviri/$tur/pdfrp-ceviri" "dist/ceviri/$tur")"
+            echo "pdfrp-ceviri $tur: $durum"
+            kernel="$(jq -r .kernel <<<"$durum")"
+            surum="$(jq -r .version <<<"$durum")"
+            [[ "$kernel" = "$tur" ]] || { echo "pdfrp-ceviri $tur derlemesinin çekirdeği '$kernel'" >&2; exit 1; }
+            [[ "$surum" = "$VERSION" ]] || { echo "pdfrp-ceviri sürümü $surum, beklenen $VERSION" >&2; exit 1; }
+          done
+
+      - name: Üçüncü taraf lisans listesi
+        shell: pwsh
+        run: ./kurulum/lisans-listesi.ps1 -Hedefler $env:TARGET -Cikti "$PWD/kurulum/cikti/ucuncu-taraf-lisanslar.html"
+
+      # OCR modellerini indiren xtask burada derlenir, paketleme adımında derleme olmasın.
+      - name: Paketleme aracı (xtask)
+        run: cargo build --locked --offline -p xtask
+
+      - name: AppImage ve .deb
+        env:
+          MIGEZ_CEVIRI_DIR: ${{ github.workspace }}/dist/ceviri
+          DIST: ${{ github.workspace }}/dist/release
+        run: packaging/linux/package.sh --skip-build --formats "appimage deb"
+
+      - name: Paketleri denetle
+        run: |
+          cd dist/release
+          ls -l
+          appimage="Pdfrp-$VERSION-x86_64.AppImage"
+          deb="pdfrp_${VERSION}_amd64.deb"
+          test -s "$appimage" && test -s "$appimage.zsync" && test -s "$deb"
+          APPIMAGE_EXTRACT_AND_RUN=1 "./$appimage" --version | tee /tmp/appimage.txt
+          grep -q "$VERSION" /tmp/appimage.txt
+          dpkg-deb --field "$deb" Package Version Architecture
+          dpkg-deb --contents "$deb" > /tmp/deb-icerik.txt
+          for yol in usr/bin/migez-pdf usr/bin/migez-cli usr/lib/pdfrp/ceviri/avx2/pdfrp-ceviri usr/lib/pdfrp/ceviri/portable/pdfrp-ceviri \
+            usr/share/applications/io.github.ceceys.Pdfrp.desktop usr/share/mime/packages/io.github.ceceys.Pdfrp.xml \
+            usr/share/icons/hicolor/256x256/apps/io.github.ceceys.Pdfrp.png usr/share/migez-pdf/models/ATTRIBUTION.txt \
+            usr/share/doc/pdfrp/LICENSE-MPL-2.0.txt; do
+            grep -q " \./$yol\$" /tmp/deb-icerik.txt || { echo ".deb'de $yol yok" >&2; exit 1; }
+          done
+          grep -q ' \./usr/bin/pdfrp -> migez-pdf$' /tmp/deb-icerik.txt
+
+      - name: Taslak sürüme yükle
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist/release
+          gh release upload "$TAG" "Pdfrp-$VERSION-x86_64.AppImage" "Pdfrp-$VERSION-x86_64.AppImage.zsync" "pdfrp_${VERSION}_amd64.deb" --clobber
+
+  macos:
+    name: macOS (${{ matrix.arch }})
+    needs: hazirla
+    runs-on: macos-15
+    timeout-minutes: 240
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            target: aarch64-apple-darwin
+            fast: i8mm
+          - arch: x86_64
+            target: x86_64-apple-darwin
+            fast: avx2
+    env:
+      VERSION: ${{ needs.hazirla.outputs.version }}
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+      FAST: ${{ matrix.fast }}
+      # Info.plist.in'deki LSMinimumSystemVersion; çeviri yardımcısının C++ çekirdeği de
+      # (std::aligned_alloc) en az 10.15 ister.
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+      FXTRANSLATE_REQUIRE_SIMD: '1'
+      # Sırrın kendisi değil, yalnız var olup olmadığı: imza adımları buna göre çalışır ya da atlanır.
+      IMZA_VAR: ${{ secrets.APPLE_CERTIFICATE != '' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Rust araç zinciri
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target "$TARGET"
+          rustup default "$RUST_TOOLCHAIN"
+          rustc --version
+          cargo --version
+
+      - name: Cargo önbelleği
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+
+      - name: Bağımlılıkları indir
+        run: cargo fetch --locked
+
+      # Koşucu Apple işlemcili: sınamalar yalnız yerel (aarch64) derlemede çalışır.
+      - name: Güncelleme denetiminin ve çevirinin sınamaları
+        if: matrix.arch == 'aarch64'
+        run: cargo test --locked --offline -p migez-update -p migez-translate -p pdfrp-ceviri
+
+      - name: Sürüm derlemesi
+        run: |
+          cargo build --release --locked --offline -p migez-pdf -p migez-cli --target "$TARGET"
+          lipo -archs "target/$TARGET/release/migez-pdf"
+          [[ "$(lipo -archs "target/$TARGET/release/migez-pdf")" = "$([[ $ARCH = aarch64 ]] && echo arm64 || echo x86_64)" ]]
+
+      - name: Çeviri yardımcısı (SIMD ve portable)
+        run: |
+          for tur in "$FAST" portable; do
+            ozellik=()
+            if [[ "$tur" = portable ]]; then ozellik=(--no-default-features --features portable); fi
+            cargo build --release --locked --offline -p pdfrp-ceviri --target "$TARGET" "${ozellik[@]}"
+            mkdir -p "dist/ceviri/$tur"
+            cp "target/$TARGET/release/pdfrp-ceviri" "dist/ceviri/$tur/pdfrp-ceviri"
+            lipo -archs "dist/ceviri/$tur/pdfrp-ceviri"
+            # Intel derlemesi bu koşucuda çalışmaz (Rosetta 2 kurulu olmayabilir); durumu yalnız
+            # yerel derlemede sorulur. "status" hesap yapmaz: i8mm'siz bir M1'de de güvenle çalışır.
+            if [[ "$ARCH" = aarch64 ]]; then
+              durum="$(echo '{"op":"status"}' | "dist/ceviri/$tur/pdfrp-ceviri" "dist/ceviri/$tur")"
+              echo "pdfrp-ceviri $tur: $durum"
+              kernel="$(jq -r .kernel <<<"$durum")"
+              [[ "$kernel" = "$tur" || "$kernel" == "$tur"+* ]] || { echo "pdfrp-ceviri $tur derlemesinin çekirdeği '$kernel'" >&2; exit 1; }
+              [[ "$(jq -r .version <<<"$durum")" = "$VERSION" ]]
+            fi
+          done
+
+      - name: Üçüncü taraf lisans listesi
+        shell: pwsh
+        run: ./kurulum/lisans-listesi.ps1 -Hedefler $env:TARGET -Cikti "$PWD/kurulum/cikti/ucuncu-taraf-lisanslar.html"
+
+      # OCR modellerini indiren xtask burada derlenir: sırların verildiği adımlarda derleme olmasın.
+      - name: Paketleme aracı (xtask)
+        run: cargo build --locked --offline -p xtask
+
+      - name: İmza sertifikası (sır varsa)
+        if: env.IMZA_VAR == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: packaging/macos/import-cert.sh
+
+      - name: Disk görüntüsü (DMG)
+        env:
+          MIGEZ_CEVIRI_DIR: ${{ github.workspace }}/dist/ceviri
+          DIST: ${{ github.workspace }}/dist/release
+          # Noter onayı: üçü de varsa ve bir Developer ID kimliği alındıysa; yoksa package.sh atlar.
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # İmzasız derlemede ve denemede noter bilgileri hiç verilmez (package.sh kimlik yoksa
+          # zaten atlar; deneme Apple'a bir şey göndermesin).
+          if [[ -z "${MACOS_SIGN_IDENTITY:-}" || "$GITHUB_REF" != refs/tags/* ]]; then unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; fi
+          packaging/macos/package.sh --arch "$ARCH" --skip-build
+
+      - name: Paketi denetle
+        run: |
+          dmg="dist/release/Pdfrp-$VERSION-macos-$ARCH.dmg"
+          ls -l dist/release
+          hdiutil verify "$dmg"
+          mount="$RUNNER_TEMP/pdfrp-dmg"
+          mkdir -p "$mount"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg" >/dev/null
+          plutil -extract CFBundleIdentifier raw "$mount/Pdfrp.app/Contents/Info.plist"
+          plutil -extract CFBundleShortVersionString raw "$mount/Pdfrp.app/Contents/Info.plist" | grep -qx "$VERSION"
+          test -x "$mount/Pdfrp.app/Contents/MacOS/ceviri/$FAST/pdfrp-ceviri"
+          test -x "$mount/Pdfrp.app/Contents/MacOS/ceviri/portable/pdfrp-ceviri"
+          codesign --verify --strict --deep --verbose=2 "$mount/Pdfrp.app"
+          hdiutil detach "$mount" >/dev/null
+
+      - name: Taslak sürüme yükle
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh release upload "$TAG" "dist/release/Pdfrp-$VERSION-macos-$ARCH.dmg" --clobber
+
+  yayimla:
+    name: SHA256SUMS ve yayım
+    needs: [hazirla, windows, linux, macos]
+    # Deneme çalıştırması (workflow_dispatch ya da deneme/** dalı) yayımlamaz.
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.hazirla.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Paketleri indir ve SHA256SUMS.txt yaz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p dist && cd dist
+          v="$VERSION"
+          # GitHub, adındaki boşlukları noktaya çevirerek saklar: Pdfrp.Kurulum.X.Y.Z.exe.
+          dosyalar=(
+            "Pdfrp.Kurulum.$v.exe"
+            "Pdfrp-$v-x86_64.AppImage"
+            "Pdfrp-$v-x86_64.AppImage.zsync"
+            "pdfrp_${v}_amd64.deb"
+            "Pdfrp-$v-macos-aarch64.dmg"
+            "Pdfrp-$v-macos-x86_64.dmg"
+          )
+          for d in "${dosyalar[@]}"; do
+            gh release download "$TAG" --pattern "$d" --clobber
+            test -s "$d" || { echo "Taslak sürümde $d yok" >&2; exit 1; }
+          done
+          : > SHA256SUMS.txt
+          for d in "${dosyalar[@]}"; do
+            hash="$(sha256sum "$d" | cut -d' ' -f1)"
+            # Windows kurulumu listede kendi adıyla (boşluklu) yazılır; güncelleme denetimi ikisini
+            # de aynı dosya sayar (crates/update, same_name).
+            ad="$d"
+            [[ "$d" = "Pdfrp.Kurulum.$v.exe" ]] && ad="Pdfrp Kurulum $v.exe"
+            printf '%s  %s\n' "$hash" "$ad" >> SHA256SUMS.txt
+          done
+          cat SHA256SUMS.txt
 
       - name: Sürümü yayımla
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          $name = "Pdfrp Kurulum $env:VERSION.exe"
-          $notes = "Kurulum: ``$name`` (Windows 10/11, 64 bit; indirilen dosyanın adı ``Pdfrp.Kurulum.$env:VERSION.exe`` olabilir). Dosyayı ``SHA256SUMS.txt`` ile doğrulayabilirsiniz: ``Get-FileHash -Algorithm SHA256``. Yüklü Pdfrp bu sürümü Yardım > Güncellemeleri denetle… ile ya da açılıştaki denetimle bulur."
-          gh release create $env:TAG "setup/$name#$name" setup/SHA256SUMS.txt --title "Pdfrp $env:VERSION" --notes $notes --verify-tag
+          cd dist
+          gh release upload "$TAG" SHA256SUMS.txt --clobber
+          # "Latest" açıkça bu sürüme: güncelleme denetimi ve AppImage releases/latest'i okur.
+          gh release edit "$TAG" --draft=false --latest

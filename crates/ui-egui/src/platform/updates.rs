@@ -15,6 +15,8 @@
 //!   Update now / Later again, and a later ordinary quit installs nothing.
 //! - At start the desktop app removes what earlier updates left in %TEMP%: only folders named as
 //!   `migez_update` names its own, holding nothing but installers, an hour old or more.
+//! - 1.3.0: on macOS and Linux the same check, download and SHA-256 check run for the copy's own
+//!   package (`migez_update::Package`); what happens as the app exits is [`system_launcher`]'s.
 //!
 //! Tests never reach the network: the source is [`UpdateSource::Off`] until the desktop app sets
 //! it, and they stand in a transport of their own ([`UpdateSource::Fake`]).
@@ -25,7 +27,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use egui::{Align, Align2, Layout, vec2};
-use migez_update::{CheckError, InstallError, Outcome, Release, Transport, Verified, Version};
+use migez_update::{CheckError, InstallError, Outcome, Package, Release, Transport, Verified, Version};
 
 use crate::MigezApp;
 use crate::theme::{self, Tokens};
@@ -51,17 +53,58 @@ pub enum UpdateSource {
 /// ([`system_launcher`]); tests record the call.
 pub type Launcher = Box<dyn FnMut(Verified) -> std::io::Result<()>>;
 
-/// The installer started the usual way: the update's switches (its wizard shows, no silent
-/// install), and which copy it replaces (`migez_update::installer_args`).
+/// The checked package handed over the usual way for its kind (`migez_update::Package`):
+/// - Windows: the installer, with the update's switches (its wizard shows, no silent install) and
+///   which copy it replaces (`migez_update::installer_args`).
+/// - macOS (1.3.0): Finder opens the disk image; the user drags Pdfrp into Applications.
+/// - Linux, Debian package (1.3.0): the system's software installer opens it (`xdg-open`); it
+///   asks for the user's confirmation and password itself.
+/// - Linux, AppImage (1.3.0): the new AppImage takes the place of the one this copy runs from
+///   (`APPIMAGE`) and starts. Where it can't (a folder the user can't write to), the file
+///   manager shows the downloaded AppImage instead.
 pub fn system_launcher() -> Launcher {
-    Box::new(|verified: Verified| {
-        let exe = std::env::current_exe().unwrap_or_default();
-        let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-        let programs = std::env::var_os("ProgramFiles").map(PathBuf::from);
-        let args = migez_update::installer_args(&exe, local.as_deref(), programs.as_deref());
-        log::info!("update: starting {} {}", verified.path.display(), args.join(" "));
-        verified.launch(&args)
+    Box::new(|verified: Verified| match verified.package {
+        Package::WindowsInstaller => {
+            let exe = std::env::current_exe().unwrap_or_default();
+            let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+            let programs = std::env::var_os("ProgramFiles").map(PathBuf::from);
+            let args = migez_update::installer_args(&exe, local.as_deref(), programs.as_deref());
+            log::info!("update: starting {} {}", verified.path.display(), args.join(" "));
+            verified.launch(&args)
+        }
+        Package::MacDiskImage(_) => {
+            log::info!("update: opening {} in Finder", verified.path.display());
+            verified.open_with(std::path::Path::new("/usr/bin/open"))
+        }
+        Package::Deb(_) => {
+            log::info!("update: opening {} with the system's software installer", verified.path.display());
+            verified.open_with(std::path::Path::new("xdg-open"))
+        }
+        Package::AppImage(_) => {
+            let running = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_absolute() && p.is_file());
+            let Some(running) = running else {
+                log::warn!("update: APPIMAGE doesn't name this copy's AppImage; showing the download instead");
+                return show_download(&verified);
+            };
+            log::info!("update: {} takes the place of {}", verified.path.display(), running.display());
+            let download = verified.path.clone();
+            verified.replace_and_start(&running).or_else(|e| {
+                log::warn!("update: couldn't replace {}: {e}; showing the download instead", running.display());
+                open_folder_of(&download)
+            })
+        }
     })
+}
+
+/// The file manager, at the folder of a checked download (Linux, when the AppImage can't be
+/// replaced in place).
+fn show_download(verified: &Verified) -> std::io::Result<()> {
+    open_folder_of(&verified.path)
+}
+
+fn open_folder_of(path: &std::path::Path) -> std::io::Result<()> {
+    let folder = path.parent().unwrap_or(path);
+    std::process::Command::new("xdg-open").arg(folder).spawn().map(|_| ())
 }
 
 /// Where an update stands.
@@ -119,6 +162,16 @@ fn current_version() -> Result<Version, CheckError> {
 /// (`migez_update::github_transport`).
 pub(crate) fn user_agent() -> String {
     migez_update::user_agent(migez_engine::build_info::PRODUCT_VERSION)
+}
+
+/// The package a check through `source` looks for: this copy's (1.3.0: the installer, the disk
+/// image, the AppImage or the Debian package). Tests' fake releases are read as the Windows copy
+/// reads them on every system, so their fixtures hold the same files everywhere.
+fn package_for(source: &UpdateSource) -> Option<Package> {
+    match source {
+        UpdateSource::Fake(..) => Some(Package::WindowsInstaller),
+        UpdateSource::Off | UpdateSource::Environment => Package::this_copy(),
+    }
 }
 
 /// The transport and address `source` reads from.
@@ -266,10 +319,11 @@ impl MigezApp {
             self.notify_tr("Checking for updates…");
         }
         let source = self.updates.source.clone();
+        let package = package_for(&source);
         self.spawn_update_work("migez-update-check", move || {
             let result = current_version().and_then(|current| {
                 let (transport, url) = open(&source)?;
-                migez_update::check(transport.as_ref(), &url, &current)
+                migez_update::check_for(transport.as_ref(), &url, &current, package)
             });
             Message::Checked { manual, result }
         });

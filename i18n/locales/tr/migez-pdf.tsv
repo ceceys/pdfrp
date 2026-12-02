@@ -4048,3 +4048,13 @@ module	Cancel	Vazgeç
 	Installed · {size}	Kurulu · {size}
 	Partly installed · {size} to download	Kısmen kurulu · {size} indirilecek
 	Not installed · {size} to download	Kurulu değil · {size} indirilecek
+# Metin bul ve karart ▸ Kalıplar: Türkiye kalıp seti, 1.3.0.
+	Pattern set	Kalıp seti
+	Turkey	Türkiye
+	All patterns in the set	Setteki tüm kalıplar
+	T.C. Identity Numbers	T.C. Kimlik Numaraları
+	Tax Identification Numbers (VKN)	Vergi Kimlik Numaraları (VKN)
+	IBAN Numbers (TR)	IBAN Numaraları (TR)
+	Phone Numbers (Turkey)	Telefon Numaraları (Türkiye)
+	Vehicle Registration Plates	Araç Plakaları
+	IBAN Numbers	IBAN Numaraları

@@ -52,8 +52,9 @@
   <string>Pdfrp</string>
   <key>CFBundleExecutable</key>
   <string>Pdfrp</string>
+  <!-- The same id as APP_ID in apps/migez-pdf/src/main.rs (Pdfrp 1.3.0: io.github.ceceys.Pdfrp). -->
   <key>CFBundleIdentifier</key>
-  <string>local.migez.MigEzPdf</string>
+  <string>io.github.ceceys.Pdfrp</string>
   <key>CFBundleInfoDictionaryVersion</key>
   <string>6.0</string>
   <key>CFBundlePackageType</key>
@@ -83,13 +84,16 @@
   <key>NSRequiresAquaSystemAppearance</key>
   <false/>
   <key>NSHumanReadableCopyright</key>
-  <string>Open-source licences: LICENSE-MIT, LICENSE-APACHE-upstream.txt and NOTICE.</string>
+  <string>Open-source licences: Contents/Resources/Licenses (LICENSE-MIT, NOTICE, ATTRIBUTION.md). The Pdfrp name and logo: LICENSE-pdfrp-logo.txt.</string>
 
   <!-- Documents Pdfrp opens (#73): it is offered under Open With and can be made the default
        for PDFs, without taking over from the system's viewer on install ("Alternate"). Declared by
        UTI (LSItemContentTypes, what modern macOS filters Open With > Recommended Applications on),
        plus extension and MIME type for backward compatibility. Finder hands the
-       file over as an Apple event, which apps/migez-pdf/src/apple_events.rs receives. -->
+       file over as an Apple event, which apps/migez-pdf/src/apple_events.rs receives.
+       Pdfrp 1.3.0: also UDF files (the UYAP Document Editor's, declared below) and XML, for
+       e-invoices (e-Fatura); macOS can't tell an invoice from other XML by its name, so Pdfrp is
+       offered for XML files in general, as an alternative only, never as their default. -->
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
@@ -107,6 +111,53 @@
       <array><string>pdf</string></array>
       <key>CFBundleTypeMIMETypes</key>
       <array><string>application/pdf</string></array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>UYAP Document (UDF)</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>CFBundleTypeIconFile</key>
+      <string>Pdfrp</string>
+      <key>LSItemContentTypes</key>
+      <array><string>io.github.ceceys.pdfrp.uyap-udf</string></array>
+      <key>CFBundleTypeExtensions</key>
+      <array><string>udf</string></array>
+    </dict>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>e-Invoice (XML)</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array><string>public.xml</string></array>
+      <key>CFBundleTypeExtensions</key>
+      <array><string>xml</string></array>
+      <key>CFBundleTypeMIMETypes</key>
+      <array><string>application/xml</string><string>text/xml</string></array>
+    </dict>
+  </array>
+
+  <!-- The UDF type, which macOS doesn't know: a ZIP file with the .udf extension. Imported (not
+       exported): the format is UYAP's, not Pdfrp's; Pdfrp is not affiliated with UYAP. -->
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key>
+      <string>io.github.ceceys.pdfrp.uyap-udf</string>
+      <key>UTTypeDescription</key>
+      <string>UYAP Document (UDF)</string>
+      <key>UTTypeConformsTo</key>
+      <array><string>public.data</string><string>public.content</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key>
+        <array><string>udf</string></array>
+      </dict>
     </dict>
   </array>
 

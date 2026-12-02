@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pdfrp 1.3.0: the file types Pdfrp opens besides PDF, which shared-mime-info doesn't know.
+     Installed as /usr/share/mime/packages/io.github.ceceys.Pdfrp.xml; the desktop entry lists
+     them in MimeType, so Pdfrp is offered under "Open With" without becoming their default. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <!-- UDF: the UYAP Document Editor's file (a ZIP holding the document as XML). Pdfrp opens it
+       and converts it to PDF; it is not affiliated with UYAP. -->
+  <mime-type type="application/x-uyap-udf">
+    <comment>UYAP document</comment>
+    <comment xml:lang="tr">UYAP belgesi</comment>
+    <acronym>UDF</acronym>
+    <expanded-acronym>UYAP Document Format</expanded-acronym>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="x-office-document"/>
+    <glob pattern="*.udf"/>
+  </mime-type>
+  <!-- e-Fatura: a UBL invoice (UBL-TR in Turkey), an XML file whose root is the UBL 2 Invoice.
+       Recognised by its root element, not by the .xml extension, so Pdfrp is offered for
+       invoices only and not for every XML file. -->
+  <mime-type type="application/x-ubl-invoice+xml">
+    <comment>e-Invoice (UBL)</comment>
+    <comment xml:lang="tr">e-Fatura (UBL)</comment>
+    <sub-class-of type="application/xml"/>
+    <generic-icon name="x-office-document"/>
+    <root-XML namespaceURI="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" localName="Invoice"/>
+  </mime-type>
+</mime-info>

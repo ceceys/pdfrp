@@ -56,7 +56,7 @@ impl std::fmt::Display for FetchError {
     }
 }
 
-/// Reads one address. Implementations: [`FileTransport`] (tests) and, on Windows, `HttpsTransport`.
+/// Reads one address. Implementations: [`FileTransport`] (tests) and, on the desktop, `HttpsTransport`.
 pub trait Transport: Send + Sync {
     /// Writes the body at `url` to `sink` as it arrives and returns its length. Fails with
     /// [`FetchError::TooLarge`] past `limit` bytes.
@@ -167,20 +167,20 @@ impl Source {
     }
 }
 
-/// The HTTPS client every request of the app goes through: the update check, the installer's
+/// The HTTPS client every request of the app goes through: the update check, the package's
 /// download and (1.2.0) the language modules' downloads (`migez_translate`). Its requests carry
 /// the User-Agent (`Pdfrp/<version>`, [`crate::user_agent`]) and HTTP's standard headers only
 /// (`https::base`; `tests.rs` records them), reach only [`ALLOWED_HOSTS`] and, on `github.com`,
-/// only this repository's release downloads ([`allowed`]).
-#[cfg(windows)]
+/// only this repository's release downloads ([`allowed`]). 1.3.0: on macOS and Linux too.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn github_transport(user_agent: &str) -> Result<Box<dyn Transport>, FetchError> {
     Ok(Box::new(crate::https::HttpsTransport::new(user_agent)?))
 }
 
-/// See the Windows version: elsewhere there is no HTTPS client.
-#[cfg(not(windows))]
+/// The web build has no HTTPS client of its own.
+#[cfg(target_arch = "wasm32")]
 pub fn github_transport(_user_agent: &str) -> Result<Box<dyn Transport>, FetchError> {
-    Err(FetchError::Refused("the update check is only built for Windows".into()))
+    Err(FetchError::Refused("the update check isn't built for the web".into()))
 }
 
 /// The local file a test URL names: an absolute path, or a `file:` URL (`file:///C:/a%20b.json`).

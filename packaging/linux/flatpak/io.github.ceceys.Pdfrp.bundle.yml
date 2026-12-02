@@ -1,21 +1,20 @@
-# Flatpak manifest for Pdfrp, ready for a Flathub submission.
+# Flatpak manifest for a single-file bundle (pdfrp-<version>-linux-<arch>.flatpak; Pdfrp's
+# releases don't publish one). Build it with packaging/linux/flatpak-bundle.sh.
 #
-# Flatpak builds run offline, so the crate sources must be vendored first. From the repo root:
+# It repackages the Linux tarball (pdfrp-<version>-linux-<arch>.tar.gz, built on
+# Ubuntu 22.04 by package.sh) instead of compiling Rust inside flatpak-builder: no network and no
+# vendored crate sources during the build, a few seconds instead of 20+ minutes, and byte-for-byte
+# the same binaries as the AppImage/deb/rpm. The script unpacks the tarball into `stage/` next to a
+# copy of this file. The binaries need glibc >= 2.35 and load X11, Wayland, xkbcommon and Vulkan
+# at runtime; the freedesktop runtime has all of them, and the GPU driver comes from its
+# org.freedesktop.Platform.GL extension.
 #
-#   curl -fsSLO https://raw.githubusercontent.com/flatpak/flatpak-builder-tools/master/cargo/flatpak-cargo-generator.py
-#   python3 flatpak-cargo-generator.py Cargo.lock -o packaging/linux/flatpak/cargo-sources.json
-#   flatpak-builder --user --install --force-clean build-flatpak packaging/linux/flatpak/local.migez.MigEzPdf.yml
-#   flatpak run local.migez.MigEzPdf
-#
-# For Flathub, replace the `dir` source with a `git` source pinned to a release tag and commit.
-# The single-file .flatpak attached to each release comes from local.migez.MigEzPdf.bundle.yml,
-# which repackages the prebuilt release binaries. Keep runtime-version and finish-args identical.
-id: local.migez.MigEzPdf
+# io.github.ceceys.Pdfrp.yml (same directory) is the from-source manifest for Flathub. Keep
+# runtime-version and finish-args identical in both (packaging-lint checks this).
+id: io.github.ceceys.Pdfrp
 runtime: org.freedesktop.Platform
 runtime-version: '25.08'
 sdk: org.freedesktop.Sdk
-sdk-extensions:
-  - org.freedesktop.Sdk.Extension.rust-stable
 command: migez-pdf
 finish-args:
   # The shared updater inspects and updates this installation via flatpak-spawn --host.
@@ -51,8 +50,11 @@ finish-args:
   # Deliberately not granted: home/host filesystem access. No CUPS socket either: printing
   # runs the `lp` command (crates/print), which the freedesktop runtime doesn't ship, so Print
   # reports that the spooler is unavailable until it goes through the print portal.
+# The release runner's flatpak-builder has no eu-strip (elfutils), which its debuginfo pass runs
+# on cups-client's unstripped tools, in whichever module comes first after they're installed. The
+# app's own binaries come from the release tarball, already stripped.
 build-options:
-  append-path: /usr/lib/sdk/rust-stable/bin
+  no-debuginfo: true
 modules:
   # CUPS client tools for craft-print: the runtime has libcups but not lpstat/lp/lpoptions.
   # Linked statically against this release's libcups, so a runtime update can't break them;
@@ -100,37 +102,30 @@ modules:
           - 'exec "/app/libexec/cups/${0##*/}" "$@"'
   - name: migez-pdf
     buildsystem: simple
+    # The release binaries were built with the interface translations at the commit in
+    # craft-i18n.rev (the craft-i18n source below); nothing here compiles, so this records which
+    # translations the bundle carries and keeps it in step with the from-source manifest (a test
+    # keeps both equal to the pin).
     build-options:
       env:
-        CARGO_HOME: /run/build/migez-pdf/cargo
-        CARGO_NET_OFFLINE: 'true'
-        # The interface translations (the craft-i18n source below), embedded by build.rs.
         MIGEZ_I18N_DIR: /run/build/migez-pdf/craft-i18n
-        MIGEZ_I18N_REQUIRED: '1'
     build-commands:
-      - cargo --offline build --release --locked -p migez-pdf
-      - install -Dm755 target/release/migez-pdf /app/bin/migez-pdf
-      - install -Dm644 NOTICE /app/share/doc/migez-pdf/NOTICE
-      - install -Dm644 packaging/linux/local.migez.MigEzPdf.desktop /app/share/applications/local.migez.MigEzPdf.desktop
-      - install -Dm644 packaging/linux/local.migez.MigEzPdf.mime.xml /app/share/mime/packages/local.migez.MigEzPdf.xml
-      - mkdir -p /app/share/icons && cp -R assets/pdfrp/hicolor /app/share/icons/
-      - >-
-        version=$(awk '/^\[/{p=($0=="[workspace.package]");next} p&&$1=="version"{gsub(/[" ]/,"",$3);print $3;exit}' Cargo.toml);
-        install -d /app/share/metainfo;
-        sed -e "s/@VERSION@/$version/" -e "s/@DATE@/$(date -u +%Y-%m-%d)/"
-        packaging/linux/local.migez.MigEzPdf.metainfo.xml.in > /app/share/metainfo/local.migez.MigEzPdf.metainfo.xml
+      - install -Dm755 bin/migez-pdf /app/bin/migez-pdf
+      - install -Dm755 bin/migez-cli /app/bin/migez-cli
+      - install -Dm644 share/applications/io.github.ceceys.Pdfrp.desktop /app/share/applications/io.github.ceceys.Pdfrp.desktop
+      - install -Dm644 share/mime/packages/io.github.ceceys.Pdfrp.xml /app/share/mime/packages/io.github.ceceys.Pdfrp.xml
+      # Already has the release's version and date substituted by package.sh.
+      - install -Dm644 share/metainfo/io.github.ceceys.Pdfrp.metainfo.xml /app/share/metainfo/io.github.ceceys.Pdfrp.metainfo.xml
+      # OCR models (with their licences), found at /app/bin/../share/migez-pdf/models.
+      - mkdir -p /app/share/migez-pdf && cp -R share/migez-pdf/models /app/share/migez-pdf/
+      # Licences, including the embedded craft-fonts' OFL texts.
+      - mkdir -p /app/share/icons /app/share/doc && cp -R share/icons/hicolor /app/share/icons/ && cp -R share/doc/pdfrp /app/share/doc/
+      # The offline translation helper, found at /app/bin/../lib/pdfrp/ceviri (when the tarball has it).
+      - if [ -d lib/pdfrp ]; then mkdir -p /app/lib && cp -R lib/pdfrp /app/lib/; fi
     sources:
       - type: dir
-        path: ../../..
-        skip:
-          - target
-          - dist
-          - corpus
-          - build-flatpak
-          - .flatpak-builder
-      # The interface translations at the commit in craft-i18n.rev (a test keeps the two equal).
+        path: stage
       - type: git
         url: https://github.com/storytold/craft-i18n
         commit: 575cfdef63227b14daf173b8cc87928bfdfa325e
         dest: craft-i18n
-      - cargo-sources.json

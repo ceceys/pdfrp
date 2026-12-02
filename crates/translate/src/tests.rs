@@ -416,22 +416,43 @@ fn the_selections_geometry_finds_paragraph_gaps() {
 
 #[test]
 fn the_processor_decides_which_helper_build_starts() {
-    use crate::helper::{AVX2_DIR, EXE, PORTABLE_DIR, helper_exe};
+    use crate::helper::{AVX2_DIR, EXE, FAST_DIR, I8MM_DIR, PORTABLE_DIR, helper_exe};
+    assert_eq!(FAST_DIR, if cfg!(target_arch = "aarch64") { I8MM_DIR } else { AVX2_DIR });
     let dir = temp("helper-exe");
     let at = |[a, b]: [&str; 2]| dir.join(a).join(b).join(EXE);
     assert_eq!(helper_exe(&dir, true), None, "neither installed");
-    for build in [AVX2_DIR, PORTABLE_DIR] {
+    for build in [FAST_DIR, PORTABLE_DIR] {
         std::fs::create_dir_all(at(build).parent().unwrap()).unwrap();
         std::fs::write(at(build), b"").unwrap();
     }
-    assert_eq!(helper_exe(&dir, true), Some(at(AVX2_DIR)), "AVX2 where the processor has it");
-    assert_eq!(helper_exe(&dir, false), Some(at(PORTABLE_DIR)), "portable where it hasn't");
+    assert_eq!(helper_exe(&dir, true), Some(at(FAST_DIR)), "the fast build where the processor runs it");
+    assert_eq!(helper_exe(&dir, false), Some(at(PORTABLE_DIR)), "portable where it doesn't");
     std::fs::remove_file(at(PORTABLE_DIR)).unwrap();
-    assert_eq!(helper_exe(&dir, false), None, "never the AVX2 build without AVX2");
+    assert_eq!(helper_exe(&dir, false), None, "never the fast build on a processor without its instructions");
     std::fs::write(at(PORTABLE_DIR), b"").unwrap();
-    std::fs::remove_file(at(AVX2_DIR)).unwrap();
+    std::fs::remove_file(at(FAST_DIR)).unwrap();
     assert_eq!(helper_exe(&dir, true), Some(at(PORTABLE_DIR)), "portable when only it is there");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// 1.3.0: a Linux package keeps the builds under `lib/pdfrp/` beside `bin/` (`/usr/bin` and
+/// `/usr/lib/pdfrp`, and the same inside the AppImage); the program finds them from `bin/`.
+#[test]
+fn a_linux_package_keeps_the_helper_under_lib() {
+    use crate::helper::{EXE, FAST_DIR, PORTABLE_DIR, helper_exe};
+    let root = temp("helper-lib");
+    let bin = root.join("usr").join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let lib = |[a, b]: [&str; 2]| root.join("usr").join("lib").join("pdfrp").join(a).join(b).join(EXE);
+    assert_eq!(helper_exe(&bin, true), None);
+    for build in [FAST_DIR, PORTABLE_DIR] {
+        std::fs::create_dir_all(lib(build).parent().unwrap()).unwrap();
+        std::fs::write(lib(build), b"").unwrap();
+    }
+    let found = |fast: bool| helper_exe(&bin, fast).map(|p| p.canonicalize().unwrap());
+    assert_eq!(found(true), Some(lib(FAST_DIR).canonicalize().unwrap()));
+    assert_eq!(found(false), Some(lib(PORTABLE_DIR).canonicalize().unwrap()));
+    let _ = std::fs::remove_dir_all(root);
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -83,8 +83,10 @@ pub enum TranslateSetup {
 
 impl TranslateSetup {
     /// The desktop app's: the helper builds under the running program's folder (the installer
-    /// puts them in `ceviri\avx2\` and `ceviri\portable\`), the modules in
-    /// `%LOCALAPPDATA%\Pdfrp\models`, or in a portable copy's own data folder.
+    /// puts them in `ceviri\avx2\` and `ceviri\portable\`; 1.3.0, the Linux packages under
+    /// `lib/pdfrp/`, `migez_translate::helper::helper_exe`), the modules in
+    /// `%LOCALAPPDATA%\Pdfrp\models` (macOS: `~/Library/Application Support/Pdfrp/models`, Linux:
+    /// `~/.local/share/Pdfrp/models`), or in a portable copy's own data folder.
     pub fn desktop() -> TranslateSetup {
         let dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
         let root = crate::portable::data_dir().map(|d| d.join("models")).or_else(migez_translate::store::default_root);
@@ -105,7 +107,7 @@ impl TranslateSetup {
     fn helper_exe(&self) -> Option<PathBuf> {
         match self {
             TranslateSetup::Off => None,
-            TranslateSetup::Installed { dir, .. } => migez_translate::helper::helper_exe(dir, migez_translate::helper::use_avx2()),
+            TranslateSetup::Installed { dir, .. } => migez_translate::helper::helper_exe(dir, migez_translate::helper::use_fast_build()),
             TranslateSetup::Fake { exe, .. } => exe.clone(),
         }
     }

@@ -126,14 +126,19 @@ pub struct ModelStore {
     root: PathBuf,
 }
 
-/// `%LOCALAPPDATA%\Pdfrp\models` on Windows; the user's data folder elsewhere.
+/// `%LOCALAPPDATA%\Pdfrp\models` on Windows; 1.3.0: `~/Library/Application Support/Pdfrp/models`
+/// on macOS, where the app keeps its other data; the user's data folder elsewhere
+/// (`$XDG_DATA_HOME`, else `~/.local/share`).
 pub fn default_root() -> Option<PathBuf> {
-    #[cfg(windows)]
-    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    #[cfg(not(windows))]
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local").join("share")));
+    let var = |name: &str| std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+    let base = if cfg!(windows) {
+        var("LOCALAPPDATA")
+    } else if cfg!(target_os = "macos") {
+        var("HOME").map(|home| home.join("Library").join("Application Support"))
+    } else {
+        // The XDG specification ignores a relative value.
+        var("XDG_DATA_HOME").filter(|d| d.is_absolute()).or_else(|| var("HOME").map(|home| home.join(".local").join("share")))
+    };
     base.filter(|b| b.is_absolute()).map(|b| b.join("Pdfrp").join("models"))
 }
 

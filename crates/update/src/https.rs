@@ -1,6 +1,7 @@
-//! HTTPS to GitHub (Windows): reqwest's blocking client, rustls with the Windows certificate
-//! store. Every request and every redirect is checked against [`crate::fetch::allowed`]; the
-//! requests carry the User-Agent and nothing else of ours (no Referer, no cookies, no tokens).
+//! HTTPS to GitHub: reqwest's blocking client, rustls with the system's certificate store (the
+//! Windows store; 1.3.0: the macOS keychain, the Linux distribution's certificates). Every
+//! request and every redirect is checked against [`crate::fetch::allowed`]; the requests carry
+//! the User-Agent and nothing else of ours (no Referer, no cookies, no tokens).
 
 use std::io::Write;
 use std::time::Duration;

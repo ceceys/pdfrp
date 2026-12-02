@@ -5998,6 +5998,47 @@ fn redacting_an_iban_through_tools() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// The Turkey pattern set through the tool: each pattern alone, then the whole set at once,
+/// applied and saved; labels and numbers that fail their check digits stay. Every number is made
+/// up, with check digits worked out for the test.
+#[test]
+fn redacting_the_turkey_pattern_set_through_tools() {
+    let table = tools();
+    let advertised = &table.iter().find(|t| t.name == "redact_mark").unwrap().input_schema["properties"];
+    assert_eq!(advertised["pattern_set"]["enum"], json!(["general", "tr"]));
+    let dir = workdir("redact-turkey");
+    std::fs::write(
+        dir.join("kvkk.txt"),
+        "TCKN 12345678950\nVKN 9876543217\nIBAN TR94 0009 9000 0000 0001 2345 67\nTel 0532 123 45 67\nE-posta deneme@ornek.com.tr\n\
+         Plaka 34 ABC 123\nHatali TCKN 12345678951 ve VKN 9876543218\nTarih 01.10.2026",
+    )
+    .unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_create", json!({ "from": "text", "path": "kvkk.txt" }))["doc"].as_u64().unwrap();
+    for (pattern, marked) in [("tr-identity", 1), ("tr-tax-id", 1), ("tr-iban", 1), ("tr-phone", 1), ("tr-plate", 1), ("email", 1)] {
+        assert_eq!(ok(&mut a, "redact_mark", json!({ "doc": doc, "pattern": pattern }))["marked"], marked, "{pattern}");
+        ok(&mut a, "redact_clear", json!({ "doc": doc }));
+    }
+    let bad = |a: &mut Automation, args: Value| matches!(a.call("redact_mark", &args), Err(ToolError::InvalidArgs(_)));
+    assert!(bad(&mut a, json!({ "doc": doc, "pattern_set": "de" })));
+    assert!(bad(&mut a, json!({ "doc": doc, "pattern_set": "tr", "pattern": "tr-phone" })));
+    let r = ok(&mut a, "redact_mark", json!({ "doc": doc, "pattern_set": "tr" }));
+    assert_eq!(r["marked"], 6, "{r}");
+    assert_eq!(ok(&mut a, "redact_apply", json!({ "doc": doc }))["applied"], 6);
+    ok(&mut a, "doc_save", json!({ "doc": doc, "path": "kvkk.pdf" }));
+    let reopened = ok(&mut a, "doc_open", json!({ "path": "kvkk.pdf" }))["doc"].as_u64().unwrap();
+    let text = &page_text(&mut a, reopened)[0];
+    for gone in ["12345678950", "9876543217", "TR94", "0532", "deneme@", "34 ABC"] {
+        assert!(!text.contains(gone), "{gone} is still there: {text}");
+    }
+    for kept in ["TCKN", "VKN", "IBAN", "Tel", "E-posta", "Plaka", "12345678951", "9876543218", "01.10.2026"] {
+        assert!(text.contains(kept), "{kept} is gone: {text}");
+    }
+    let bytes = std::fs::read(dir.join("kvkk.pdf")).unwrap();
+    assert!(!bytes.windows(11).any(|w| w == b"12345678950"), "the saved file has no trace of the identity number");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// One page with the text "Secret 1234" and a Redact annotation that has neither a usable
 /// QuadPoints array nor a Rect, so there is no area to redact.
 fn redact_pdf_with_unreadable_mark() -> Vec<u8> {

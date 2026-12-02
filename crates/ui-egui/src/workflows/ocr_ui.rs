@@ -149,7 +149,9 @@ impl OcrDraft {
             // Windows reads what it has installed: a tag-shaped code is kept, and a missing
             // language is said in the dialog rather than silently replaced.
             EngineChoice::Windows => migez_engine::ocr::plausible_language(l),
-            EngineChoice::Ocrs | EngineChoice::Tesseract | EngineChoice::Auto => LANGUAGES.iter().any(|x| x.0 == *l),
+            // Pdfrp 1.3.0: Tesseract reads Turkish too (its data missing is said in the dialog).
+            EngineChoice::Tesseract => migez_engine::ocr::TESSERACT_LANGUAGES.iter().any(|x| x.0 == *l),
+            EngineChoice::Ocrs | EngineChoice::Auto => LANGUAGES.iter().any(|x| x.0 == *l),
         }) {
             self.language = l.trim().to_string();
         }
@@ -262,17 +264,26 @@ pub(crate) fn language_shown(choices: &[(String, String)], code: &str) -> String
 }
 
 /// Why the chosen engine can't read the chosen language, in the interface's language: for
-/// Windows, the language it has no recognition for and where Windows installs it. `None` when
-/// it can (or the engine doesn't say up front).
+/// Windows, the language it has no recognition for and where Windows installs it; for Tesseract
+/// (Pdfrp 1.3.0), the language whose data it lacks and the package that installs it. `None`
+/// when it can (or the engine doesn't say up front).
 pub(crate) fn language_problem_text(engine: EngineChoice, code: &str, choices: &[(String, String)]) -> Option<String> {
     migez_engine::ocr::language_problem(engine, code)?;
     let shown = language_shown(choices, code);
-    Some(crate::i18n::fmt(
-        tl!(
-            "Windows has no text recognition installed for {lang}. Install it in Settings ▸ Time & language ▸ Language & region ▸ {lang} ▸ Language options ▸ Optical character recognition, or choose another language."
+    Some(match engine {
+        EngineChoice::Tesseract => crate::i18n::fmt(
+            tl!(
+                "Tesseract has no language data installed for {lang}. Install the {data} data (Debian and Ubuntu: tesseract-ocr-{data}; Homebrew: tesseract-lang), or choose another language."
+            ),
+            &[("lang", &shown), ("data", migez_engine::ocr::tesseract_data_name(code))],
         ),
-        &[("lang", &shown)],
-    ))
+        EngineChoice::Windows | EngineChoice::Ocrs | EngineChoice::Auto => crate::i18n::fmt(
+            tl!(
+                "Windows has no text recognition installed for {lang}. Install it in Settings ▸ Time & language ▸ Language & region ▸ {lang} ▸ Language options ▸ Optical character recognition, or choose another language."
+            ),
+            &[("lang", &shown)],
+        ),
+    })
 }
 
 /// Progress of a run: pages done, total, the result once finished, and a cancel request.

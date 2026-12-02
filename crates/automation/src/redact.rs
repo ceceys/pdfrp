@@ -2,8 +2,9 @@
 //! (removing what they cover for good) or clear them.
 
 use migez_engine::{
-    Edit, HIDDEN, Hidden, NewAnnotation, REDACT_MAX_WORDS, REDACT_VALIDATORS, REDACTION_CODE_SETS, RedactPattern, RedactRegex, RedactValidator,
-    RedactionCodeSet, Shape, Style, find_pattern, rect_quad, redact_word_list, redacted_file_name,
+    Edit, HIDDEN, Hidden, NewAnnotation, REDACT_MAX_WORDS, REDACT_PATTERN_SETS, REDACT_PATTERNS, REDACT_VALIDATORS, REDACTION_CODE_SETS,
+    RedactPattern, RedactPatternSet, RedactRegex, RedactValidator, RedactionCodeSet, Shape, Style, find_patterns, rect_quad, redact_word_list,
+    redacted_file_name,
 };
 use serde_json::{Value, json};
 
@@ -59,11 +60,14 @@ impl Automation {
             a.get("find").is_some(),
             a.get("words").is_some(),
             a.get("pattern").is_some(),
+            a.get("pattern_set").is_some(),
             a.get("regex").is_some(),
             a.opt_bool("whole_pages")?.unwrap_or(false),
         ];
         if chosen.iter().filter(|c| **c).count() != 1 {
-            return Err(ToolError::InvalidArgs("pass exactly one of rect (with page), find, words, pattern, regex or whole_pages: true".into()));
+            return Err(ToolError::InvalidArgs(
+                "pass exactly one of rect (with page), find, words, pattern, pattern_set, regex or whole_pages: true".into(),
+            ));
         }
         let case_sensitive = a.opt_bool("case_sensitive")?.unwrap_or(false);
         let whole_words = a.opt_bool("whole_words")?.unwrap_or(false);
@@ -89,9 +93,22 @@ impl Automation {
                 marks.push((p, vec![rect_quad([c[0] as f64, c[1] as f64, c[2] as f64, c[3] as f64])]));
             }
         } else {
-            let pattern = match a.opt_str("pattern")? {
-                Some(p) => Some(RedactPattern::from_id(p).ok_or_else(|| ToolError::InvalidArgs(format!("unknown pattern {p:?}")))?),
-                None => None,
+            // A single pattern, or every pattern of a set.
+            let patterns: Option<Vec<RedactPattern>> = match (a.opt_str("pattern")?, a.opt_str("pattern_set")?) {
+                (Some(p), _) => Some(vec![RedactPattern::from_id(p).ok_or_else(|| {
+                    let ids: Vec<_> = REDACT_PATTERNS.iter().map(|p| p.id()).collect();
+                    ToolError::InvalidArgs(format!("unknown pattern {p:?}; allowed: {}", ids.join(", ")))
+                })?]),
+                (None, Some(s)) => Some(
+                    RedactPatternSet::from_id(s)
+                        .ok_or_else(|| {
+                            let ids: Vec<_> = REDACT_PATTERN_SETS.iter().map(|s| s.id()).collect();
+                            ToolError::InvalidArgs(format!("unknown pattern_set {s:?}; allowed: {}", ids.join(", ")))
+                        })?
+                        .patterns()
+                        .to_vec(),
+                ),
+                (None, None) => None,
             };
             let user_re = match a.opt_str("regex")? {
                 Some(src) => {
@@ -125,7 +142,7 @@ impl Automation {
             let texts = self.page_texts(id, &pages)?;
             let info = self.doc(a)?.info.clone();
             for (&p, text) in pages.iter().zip(&texts) {
-                let hits: Vec<(Option<usize>, _)> = match (&user_re, pattern) {
+                let hits: Vec<(Option<usize>, _)> = match (&user_re, &patterns) {
                     (Some(re), _) => {
                         // A page with too many matches fails the call: marking only the first ones
                         // would leave the rest readable after redact_apply.
@@ -144,7 +161,7 @@ impl Automation {
                         }
                         found.into_iter().map(|h| (None, h)).collect()
                     }
-                    (None, Some(pat)) => text.find_with(|chars| find_pattern(pat, chars)).into_iter().map(|h| (None, h)).collect(),
+                    (None, Some(pats)) => text.find_with(|chars| find_patterns(pats, chars)).into_iter().map(|h| (None, h)).collect(),
                     (None, None) => needles
                         .iter()
                         .enumerate()

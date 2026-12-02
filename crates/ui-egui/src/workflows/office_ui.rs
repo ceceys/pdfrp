@@ -289,6 +289,14 @@ impl MigezApp {
         if !migez_engine::OFFICE_EXTENSIONS.contains(&ext.as_str()) || self.office_app_for(path).is_some() || migez_engine::libreoffice().is_some() {
             return None;
         }
+        // Pdfrp 1.3.0: Microsoft Office converts only on Windows; on macOS and Linux it takes
+        // LibreOffice, so only LibreOffice is named there.
+        if !cfg!(windows) {
+            return Some(crate::i18n::fmt(
+                tl!("{name} can't be converted to PDF: that needs LibreOffice, which isn't installed on this computer."),
+                &[("name", &file_name(path))],
+            ));
+        }
         let app = ms_office::uygulama_sec(path).map_or("Microsoft Office", Uygulama::ad);
         Some(crate::i18n::fmt(
             tl!("{name} can't be converted to PDF: that needs {app} or LibreOffice, and neither is installed on this computer."),
