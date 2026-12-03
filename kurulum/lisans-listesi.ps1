@@ -75,7 +75,8 @@ foreach ($p in $paketler) {
 
 # Kültürden bağımsız eşleşme: Türkçe Windows'ta büyük-küçük harf duyarsız -match "LICENSE"ı
 # "licen…" ile eşleştirmez (I ve ı ayrı harfler).
-$desen = [regex]::new('^(licen[cs]e|copying|notice|copyright|unlicense)([-_. ].*)?$', 'IgnoreCase, CultureInvariant')
+# 2.0.0: THIRD_PARTY_NOTICES (acadrust'ın taşıdığı ACadSharp MIT bildirimi) da yazılır.
+$desen = [regex]::new('^(licen[cs]e|copying|notice|copyright|unlicense|third[-_]party[-_]notices)([-_. ].*)?$', 'IgnoreCase, CultureInvariant')
 $eksik = 0
 foreach ($p in $paketler) {
     $klasor = Split-Path -Parent $p.manifest_path

@@ -82,6 +82,22 @@ fn about_names_the_app_alone_and_where_its_licences_are() {
     }
 }
 
+/// Pdfrp 2.0.0: About ▸ Licences names the drawing reader's licences, where its source is at this
+/// version's tag, the MPL text it is installed with, and whose marks AutoCAD and DWG are.
+#[test]
+fn about_names_the_drawing_readers_licences() {
+    let mut h = harness(|app| app.dialog = Some(Dialog::About));
+    settled(&mut h, "acadrust 0.6.9:");
+    let source = format!("https://github.com/ceceys/pdfrp/tree/v{}/vendor/acadrust", migez_engine::build_info::PRODUCT_VERSION);
+    assert!(h.query_by_label_contains(&source).is_some(), "{source}");
+    assert!(h.query_by_label_contains("Copyright (c) 2021 Albert Domenech · part of acadrust's DWG reader").is_some());
+    assert!(h.query_by_label_contains("acadrust/LICENSE-MPL-2.0.txt").is_some());
+    assert!(
+        h.query_by_label("AutoCAD and DWG are registered trademarks or trademarks of Autodesk, Inc. Pdfrp is not affiliated with Autodesk.")
+            .is_some()
+    );
+}
+
 /// Runs frames until the node labelled `label` exists and has stopped moving, then returns it.
 ///
 /// The About dialog is a modal centred on its own size, and switching tabs changes that size, so

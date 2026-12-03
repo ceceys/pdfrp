@@ -7,6 +7,7 @@
 //!
 //! Testler sırayla çalışır: aynı anda iki test Office'i açıp kapatmasın.
 
+#![allow(clippy::unwrap_used, clippy::panic)]
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Mutex, MutexGuard};

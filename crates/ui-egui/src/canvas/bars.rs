@@ -125,7 +125,7 @@ pub(super) fn notices(
         }
     }
     // Pdfrp: a tab converted from a UDF file says so (a new PDF; the UDF unchanged; with the
-    // legal review's caution, `create_ui::udf_note`) until dismissed, whatever else the bars say.
+    // reviewed caution, `create_ui::udf_note`) until dismissed, whatever else the bars say.
     if let Some(text) = view.converted_note.clone()
         && !view.converted_note_dismissed
     {

@@ -16,6 +16,15 @@ mod udf;
 use migez_fonts::wrap_with;
 use text_font::TextFont;
 pub use udf::{UDF_EXTENSIONS, UDF_NOTE, UDF_SIGNED_NOTE, UdfInfo, from_udf, is_udf, udf_signed};
+mod einvoice;
+#[cfg(any(test, feature = "test-samples"))]
+pub use einvoice::samples as einvoice_samples;
+pub use einvoice::{
+    CSP as EINVOICE_CSP, EINVOICE_EXTENSIONS, EINVOICE_FALLBACK_NOTE, EINVOICE_NOTE, EInvoiceFacts, EInvoiceInfo, EInvoiceKind, MAX_EINVOICE,
+    NO_BROWSER, einvoice_html, einvoice_to_pdf, is_einvoice, qr as einvoice_qr,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use einvoice::{einvoice_browser, print_html};
 
 #[derive(Debug, thiserror::Error, PartialEq)]
 pub enum CreateError {
@@ -782,6 +791,13 @@ pub enum SourceKind {
     Office,
     /// A UYAP UDF document, converted here ([`from_udf`]).
     Udf,
+    /// A UBL-TR e-invoice, e-despatch advice or response, drawn with its own stylesheet and
+    /// printed by an installed browser ([`einvoice_to_pdf`]).
+    EInvoice,
+    /// Pdfrp 2.0.0: a drawing, DWG or DXF ([`CAD_EXTENSIONS`]). Told apart and converted
+    /// by the engine (`migez_engine::source_kind`, the `migez-dwg` crate), not here: this crate
+    /// stays free of the drawing reader.
+    Cad,
 }
 
 /// File extensions of the images Create converts to PDF.
@@ -790,9 +806,16 @@ pub const IMAGE_EXTENSIONS: [&str; 11] = ["png", "jpg", "jpeg", "tif", "tiff", "
 /// File extensions of the plain-text files Create converts to PDF.
 pub const TEXT_EXTENSIONS: [&str; 2] = ["txt", "text"];
 
-/// File extensions Create converts to PDF itself: [`IMAGE_EXTENSIONS`], [`TEXT_EXTENSIONS`] and
-/// [`UDF_EXTENSIONS`] (Office documents go through LibreOffice, [`OFFICE_EXTENSIONS`]).
-pub const CONVERTIBLE: [&str; 14] = ["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx", "txt", "text", "udf"];
+/// Pdfrp 2.0.0: file extensions of the drawings the engine converts ([`SourceKind::Cad`]); the
+/// same as `migez_dwg::CAD_EXTENSIONS`.
+pub const CAD_EXTENSIONS: [&str; 2] = ["dwg", "dxf"];
+
+/// File extensions Create converts to PDF itself: [`IMAGE_EXTENSIONS`], [`TEXT_EXTENSIONS`],
+/// [`UDF_EXTENSIONS`] and [`EINVOICE_EXTENSIONS`] (only UBL-TR documents among XML files), and
+/// the drawings the engine converts, [`CAD_EXTENSIONS`] (Office documents go through
+/// LibreOffice, [`OFFICE_EXTENSIONS`]).
+pub const CONVERTIBLE: [&str; 17] =
+    ["png", "jpg", "jpeg", "tif", "tiff", "gif", "bmp", "jp2", "j2k", "jpx", "pcx", "txt", "text", "udf", "xml", "dwg", "dxf"];
 
 /// A PCX file: its manufacturer byte, a version (1 was never used), run-length coding and 1 or 8
 /// bits per plane. `pcx` says when the rest of the header isn't one it can read.
@@ -825,8 +848,8 @@ fn is_image(bytes: &[u8]) -> bool {
 }
 
 /// Whether `bytes` named `name` is a PDF, an image Create can embed, plain text (a `.txt` or
-/// `.text` file), a UYAP UDF document ([`is_udf`]) or an Office document ([`is_office`]). `None`
-/// for anything else.
+/// `.text` file), a UYAP UDF document ([`is_udf`]), a UBL-TR e-document ([`is_einvoice`]) or an
+/// Office document ([`is_office`]). `None` for anything else.
 pub fn source_kind(name: &str, bytes: &[u8]) -> Option<SourceKind> {
     let head = bytes.get(..bytes.len().min(1024)).unwrap_or_default();
     if head.windows(5).any(|w| w == b"%PDF-") {
@@ -837,6 +860,9 @@ pub fn source_kind(name: &str, bytes: &[u8]) -> Option<SourceKind> {
     }
     if is_udf(name, bytes) {
         return Some(SourceKind::Udf);
+    }
+    if is_einvoice(name, bytes) {
+        return Some(SourceKind::EInvoice);
     }
     if is_office(name, bytes) {
         return Some(SourceKind::Office);

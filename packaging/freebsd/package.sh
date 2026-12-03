@@ -11,7 +11,7 @@ set -euo pipefail
 # shellcheck source=../env.sh
 . "$(dirname "${BASH_SOURCE[0]}")/../env.sh"
 LINUX="$ROOT/packaging/linux"
-APP_ID=local.migez.MigEzPdf
+APP_ID=io.github.ceceys.Pdfrp
 
 SKIP_BUILD=0
 while [[ $# -gt 0 ]]; do
@@ -68,7 +68,7 @@ install -m 644 "$LINUX/$APP_ID.desktop" "$STAGE/share/applications/$APP_ID.deskt
 install -m 644 "$LINUX/$APP_ID.mime.xml" "$STAGE/share/mime/packages/$APP_ID.xml"
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@DATE@/$MIGEZ_BUILD_DATE/g" \
   "$LINUX/$APP_ID.metainfo.xml.in" >"$STAGE/share/metainfo/$APP_ID.metainfo.xml"
-cp -R "$ROOT/assets/pdfrp/hicolor" "$STAGE/share/icons/"
+stage_hicolor "$STAGE/share/icons/hicolor" "$APP_ID"
 copy_docs "$STAGE/share/doc/migez-pdf"
 # OCR models: the app finds them at <bin>/../share/migez-pdf/models. They come from cargo xtask,
 # which has to run here: build it for this machine, not for CARGO_BUILD_TARGET.

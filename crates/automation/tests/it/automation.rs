@@ -5498,6 +5498,75 @@ fn creating_from_multiple_files_through_tools() {
     assert!(!dir.join("out/a.pdf").exists());
 }
 
+/// Pdfrp 2.0.0: e-invoice XML files through the tools: one PDF each (`doc_create_multiple`
+/// separate), a folder of them (`doc_batch` convert), and combined. Made-up documents; needs an
+/// installed Edge, Chrome or Chromium, else says so and passes.
+#[test]
+fn converting_e_invoices_through_tools() {
+    use migez_create::einvoice_samples as samples;
+    if migez_create::einvoice_browser().is_none() {
+        eprintln!("skipped: no Edge, Chrome or Chromium is installed");
+        return;
+    }
+    let dir = workdir("einvoice-tools");
+    std::fs::create_dir_all(dir.join("faturalar")).unwrap();
+    std::fs::write(dir.join("faturalar/fatura.xml"), samples::invoice(Some(&samples::test_stylesheet(true)))).unwrap();
+    std::fs::write(dir.join("faturalar/irsaliye.xml"), samples::despatch()).unwrap();
+    std::fs::write(dir.join("baska.xml"), "<?xml version=\"1.0\"?><kayit/>").unwrap();
+    let mut a = auto(&dir);
+    let args = json!({ "paths": ["faturalar/fatura.xml", "faturalar/irsaliye.xml", "baska.xml"], "mode": "separate", "out_dir": "tek" });
+    let made = ok(&mut a, "doc_create_multiple", args);
+    let files = made["files"].as_array().unwrap();
+    assert!(files[0]["output"].as_str().unwrap().ends_with("fatura.pdf"), "{files:?}");
+    assert!(files[1]["output"].as_str().unwrap().ends_with("irsaliye.pdf"), "{files:?}");
+    assert!(files[2]["error"].as_str().unwrap().contains("can't be converted"), "{files:?}");
+    let doc = ok(&mut a, "doc_open", json!({ "path": "tek/fatura.pdf" }))["doc"].as_u64().unwrap();
+    let text = page_text(&mut a, doc).join("\n");
+    assert!(text.contains(samples::NUMBER) && text.contains("3.900,60") && !text.contains("JS-CALISTI"), "{text}");
+    // A folder of them.
+    let report = ok(&mut a, "doc_batch", json!({ "paths": ["faturalar"], "steps": ["convert"], "out_dir": "toplu" }));
+    assert_eq!(report["completed"], 2, "{report}");
+    for name in ["fatura.pdf", "irsaliye.pdf"] {
+        assert!(std::fs::read(dir.join("toplu").join(name)).unwrap().starts_with(b"%PDF-"), "{name}: {report}");
+    }
+    // Combined into one PDF.
+    let combined = ok(&mut a, "doc_create_multiple", json!({ "paths": ["faturalar/fatura.xml", "faturalar/irsaliye.xml"], "out": "birlesik.pdf" }));
+    assert!(combined.to_string().contains("birlesik.pdf"), "{combined}");
+    let doc = ok(&mut a, "doc_open", json!({ "path": "birlesik.pdf" }))["doc"].as_u64().unwrap();
+    let text = page_text(&mut a, doc).join("\n");
+    assert!(text.contains(samples::NUMBER) && text.contains("IRS2026000000007"), "{text}");
+}
+
+/// Pdfrp 2.0.0: DWG and DXF drawings through the tools: one PDF each (`doc_create_multiple`
+/// separate, black only), a folder of them (`doc_batch` convert), and combined. Made-up drawings.
+#[test]
+fn converting_drawings_through_tools() {
+    use migez_dwg::samples;
+    let dir = workdir("cad-tools");
+    std::fs::create_dir_all(dir.join("cizimler")).unwrap();
+    std::fs::write(dir.join("cizimler/plan.dwg"), samples::plan()).unwrap();
+    std::fs::write(dir.join("cizimler/cephe.dxf"), samples::dxf()).unwrap();
+    let mut a = auto(&dir);
+    let args = json!({ "paths": ["cizimler/plan.dwg", "cizimler/cephe.dxf"], "mode": "separate", "out_dir": "tek", "cad_colors": "monochrome" });
+    let made = ok(&mut a, "doc_create_multiple", args);
+    let files = made["files"].as_array().unwrap();
+    assert!(files[0]["output"].as_str().unwrap().ends_with("plan.pdf"), "{files:?}");
+    assert!(files[1]["output"].as_str().unwrap().ends_with("cephe.pdf"), "{files:?}");
+    let doc = ok(&mut a, "doc_open", json!({ "path": "tek/plan.pdf" }))["doc"].as_u64().unwrap();
+    let text = page_text(&mut a, doc).join("\n");
+    assert!(text.contains(samples::TEXTS[0]) && text.contains(samples::TEXTS[5]), "{text}");
+    let refused = a.call("doc_create_multiple", &json!({ "paths": ["cizimler/plan.dwg"], "out": "x.pdf", "cad_colors": "pink" }));
+    assert!(refused.is_err(), "{refused:?}");
+    // A folder of them.
+    let report = ok(&mut a, "doc_batch", json!({ "paths": ["cizimler"], "steps": ["convert"], "out_dir": "toplu" }));
+    assert_eq!(report["completed"], 2, "{report}");
+    // Combined into one PDF.
+    ok(&mut a, "doc_create_multiple", json!({ "paths": ["cizimler/plan.dwg", "cizimler/cephe.dxf"], "out": "birlesik.pdf" }));
+    let doc = ok(&mut a, "doc_open", json!({ "path": "birlesik.pdf" }))["doc"].as_u64().unwrap();
+    let text = page_text(&mut a, doc).join("\n");
+    assert!(text.contains(samples::DXF_TEXT) && text.contains(samples::MTEXT[0]), "{text}");
+}
+
 #[test]
 fn create_multiple_has_no_file_count_limit() {
     let dir = workdir("create-many");
@@ -5995,6 +6064,47 @@ fn redacting_an_iban_through_tools() {
     assert!(!text.contains("DE89") && !text.contains("0532"), "{text}");
     assert!(text.lines().any(|line| line.trim() == "Pay"), "only the label before the number remains: {text}");
     assert!(text.contains("Account 12345678") && text.contains("Total due"), "text without an IBAN remains: {text}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// The Turkey pattern set through the tool: each pattern alone, then the whole set at once,
+/// applied and saved; labels and numbers that fail their check digits stay. Every number is made
+/// up, with check digits worked out for the test.
+#[test]
+fn redacting_the_turkey_pattern_set_through_tools() {
+    let table = tools();
+    let advertised = &table.iter().find(|t| t.name == "redact_mark").unwrap().input_schema["properties"];
+    assert_eq!(advertised["pattern_set"]["enum"], json!(["general", "tr"]));
+    let dir = workdir("redact-turkey");
+    std::fs::write(
+        dir.join("ornek.txt"),
+        "TCKN 12345678950\nVKN 9876543217\nIBAN TR94 0009 9000 0000 0001 2345 67\nTel 0532 123 45 67\nE-posta deneme@ornek.com.tr\n\
+         Plaka 34 ABC 123\nHatali TCKN 12345678951 ve VKN 9876543218\nTarih 01.10.2026",
+    )
+    .unwrap();
+    let mut a = auto(&dir);
+    let doc = ok(&mut a, "doc_create", json!({ "from": "text", "path": "ornek.txt" }))["doc"].as_u64().unwrap();
+    for (pattern, marked) in [("tr-identity", 1), ("tr-tax-id", 1), ("tr-iban", 1), ("tr-phone", 1), ("tr-plate", 1), ("email", 1)] {
+        assert_eq!(ok(&mut a, "redact_mark", json!({ "doc": doc, "pattern": pattern }))["marked"], marked, "{pattern}");
+        ok(&mut a, "redact_clear", json!({ "doc": doc }));
+    }
+    let bad = |a: &mut Automation, args: Value| matches!(a.call("redact_mark", &args), Err(ToolError::InvalidArgs(_)));
+    assert!(bad(&mut a, json!({ "doc": doc, "pattern_set": "de" })));
+    assert!(bad(&mut a, json!({ "doc": doc, "pattern_set": "tr", "pattern": "tr-phone" })));
+    let r = ok(&mut a, "redact_mark", json!({ "doc": doc, "pattern_set": "tr" }));
+    assert_eq!(r["marked"], 6, "{r}");
+    assert_eq!(ok(&mut a, "redact_apply", json!({ "doc": doc }))["applied"], 6);
+    ok(&mut a, "doc_save", json!({ "doc": doc, "path": "ornek.pdf" }));
+    let reopened = ok(&mut a, "doc_open", json!({ "path": "ornek.pdf" }))["doc"].as_u64().unwrap();
+    let text = &page_text(&mut a, reopened)[0];
+    for gone in ["12345678950", "9876543217", "TR94", "0532", "deneme@", "34 ABC"] {
+        assert!(!text.contains(gone), "{gone} is still there: {text}");
+    }
+    for kept in ["TCKN", "VKN", "IBAN", "Tel", "E-posta", "Plaka", "12345678951", "9876543218", "01.10.2026"] {
+        assert!(text.contains(kept), "{kept} is gone: {text}");
+    }
+    let bytes = std::fs::read(dir.join("ornek.pdf")).unwrap();
+    assert!(!bytes.windows(11).any(|w| w == b"12345678950"), "the saved file has no trace of the identity number");
     std::fs::remove_dir_all(dir).unwrap();
 }
 

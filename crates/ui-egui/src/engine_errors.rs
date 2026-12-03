@@ -20,6 +20,18 @@ pub(crate) const KNOWN: &[&str] = &[
     "the password is wrong",
     "the password is incorrect",
     "no such document",
+    // Pdfrp 2.0.0: e-invoices (UBL-TR XML).
+    "{file}: showing e-invoices as PDF needs Microsoft Edge, Google Chrome or Chromium, and none of them is installed on this computer",
+    "{file}: this XML file is not a UBL-TR e-invoice, e-despatch advice or response",
+    "{file}: e-invoice XML files can't be added here yet; open it with File ▸ Open, which converts it to a PDF",
+    // Pdfrp 2.0.0: DWG and DXF drawings.
+    "{file}: this is not a DWG or DXF drawing",
+    "{file}: the drawing could not be read; the file may be damaged",
+    "{file}: this DWG version ({version}) can't be read",
+    "{file}: the drawing is empty; there is nothing in it to draw",
+    "{file}: the drawing is too large to convert",
+    "{file}: DWG and DXF drawings can't be added here yet; open it with File ▸ Open, which converts it to a PDF",
+    "{file}: DWG and DXF drawings can't be converted in the browser yet",
     // Security and signatures.
     "its security settings don't allow copying pages",
     "the document's security settings don't allow {action}; open it with the owner password to make this change",
@@ -163,6 +175,18 @@ mod tests {
             migez_engine::SourceProblem::Password.to_string(),
             migez_fonts::bundled::undrawable_message("the comment", '签'),
             migez_engine::undrawable_message("the reason", '签'),
+            // Pdfrp 2.0.0: what opening an XML file that is no e-invoice says, and no browser.
+            migez_engine::einvoice_to_pdf("a.xml", b"<root/>").err().map(|e| e.to_string()).unwrap_or_default(),
+            format!("a.xml: {}", migez_engine::EINVOICE_NO_BROWSER),
+            // Pdfrp 2.0.0: a damaged drawing, an unknown version, an empty one, not a drawing.
+            migez_engine::cad_to_pdf("a.dwg", b"AC1015 not a drawing", Default::default(), None).err().map(|e| e.to_string()).unwrap_or_default(),
+            migez_engine::cad_to_pdf("a.dwg", b"AC1099\0\0\0\0\0\0\0\0", Default::default(), None).err().map(|e| e.to_string()).unwrap_or_default(),
+            migez_engine::cad_to_pdf("a.dwg", &migez_dwg::samples::empty(), Default::default(), None)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default(),
+            migez_engine::cad_to_pdf("a.txt", b"hello", Default::default(), None).err().map(|e| e.to_string()).unwrap_or_default(),
+            format!("a.dwg: {}", migez_engine::CAD_NOT_IN_BROWSER),
         ];
         for message in engine {
             assert!(KNOWN.iter().any(|t| capture(t, &message).is_some()), "{message}");

@@ -64,6 +64,43 @@ impl Arguments {
     }
 }
 
+/// Pdfrp 2.0.0: `--language` before anything else at launch, and the interface language made
+/// current ([`MigezApp::use_interface_language`]): a frame sets it only from the first frame on,
+/// and until then (the files named at launch, the notices of the app's start) everything would
+/// be written in English, once. Returns the other options, which apply after the files open.
+pub(super) fn apply_language(app: &mut MigezApp, options: Vec<(String, String)>) -> Vec<(String, String)> {
+    let (language, rest): (Vec<_>, Vec<_>) = options.into_iter().partition(|(k, _)| k == "language");
+    for (k, v) in language {
+        if let Err(e) = app.set_option(&k, &v) {
+            log::warn!("--{k} {v}: {e}");
+        }
+    }
+    app.use_interface_language();
+    rest
+}
+
+/// What a launch opens, before the first frame: the files named on the command line as images to
+/// import (`--create-images`), into Combine files (`--combine`), or as documents (after last
+/// session's, when that preference is on; `--create-file` is one of these). They open inline, and
+/// what is said of them (a UDF or e-invoice conversion's note above the tab, Combine's warnings,
+/// a notice) is written once, so in the interface language: it is made current first.
+pub(super) fn open_launch(app: &mut MigezApp, files: &[String], create_images: bool, combine: bool, two_paged: bool) {
+    app.use_interface_language();
+    if create_images {
+        if let Err(e) = app.begin_image_import_paths(files) {
+            app.notify(e);
+        }
+    } else if combine {
+        app.reopen_last_files(&[]);
+        app.combine_paths(files);
+    } else {
+        // With the preference on, last session's files come back first; files named on
+        // the command line open after them, in front (#442).
+        app.reopen_last_files(files);
+        open_files(app, files, two_paged);
+    }
+}
+
 pub(super) fn open_files(app: &mut MigezApp, files: &[String], two_paged: bool) {
     for path in files {
         if two_paged {
@@ -246,6 +283,109 @@ mod tests {
         }
         std::fs::remove_file(path).unwrap();
         std::fs::remove_file(second_path).unwrap();
+    }
+}
+
+/// Pdfrp 2.0.0: what is said at launch is in the interface language, though a frame sets it only
+/// from the first frame on (the files named at launch open before it). Turkish, from the catalogs.
+#[cfg(test)]
+mod language_tests {
+    use super::*;
+    use migez_ui_egui::i18n::{self, Lang};
+
+    /// What the catalogs make of a UDF file's note and of an unsigned one's caution.
+    const UDF_NOTE_TR: &str = "Görünüm UYAP Doküman Editörü'ndekinden farklı olabilir.";
+
+    /// A made-up e-invoice without a stylesheet (Pdfrp's own layout draws it).
+    const INVOICE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Invoice xmlns="urn:oasis:names:specification:ubl:schema:xsd:Invoice-2" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"><cbc:ProfileID>TEMELFATURA</cbc:ProfileID><cbc:ID>ABC2026000000001</cbc:ID><cbc:IssueDate>2026-12-03</cbc:IssueDate><cac:LegalMonetaryTotal><cbc:PayableAmount currencyID="TRY">110.00</cbc:PayableAmount></cac:LegalMonetaryTotal></Invoice>"#;
+
+    /// A folder of its own for `test`, with an unsigned UDF file (the engine's synthetic one) and
+    /// the e-invoice above.
+    fn files(test: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("migez-launch-language-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("dilekce.udf"), include_bytes!("../../../crates/engine/tests/data/udf/02-dar-kenar-listeler.udf")).unwrap();
+        std::fs::write(dir.join("fatura.xml"), INVOICE).unwrap();
+        dir
+    }
+
+    /// A Turkish interface, from the settings, while the thread still has the language every thread
+    /// starts with, English, as at launch before the first frame.
+    fn turkish_app() -> MigezApp {
+        i18n::set_current(Lang::EN);
+        let mut app = MigezApp::new();
+        app.set_option("language", "tr").unwrap();
+        assert_eq!(i18n::current().code(), "en", "the setting alone doesn't change the thread's language");
+        app
+    }
+
+    fn path(dir: &std::path::Path, name: &str) -> String {
+        dir.join(name).to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn the_language_option_applies_first_and_the_others_wait() {
+        if !i18n::catalogs_embedded() {
+            eprintln!("skipped: built without craft-i18n (set MIGEZ_I18N_DIR)");
+            return;
+        }
+        i18n::set_current(Lang::EN);
+        let mut app = MigezApp::new();
+        let rest = apply_language(&mut app, vec![("layout".into(), "single".into()), ("language".into(), "tr".into())]);
+        assert_eq!(rest, [("layout".to_string(), "single".to_string())]);
+        assert_eq!(i18n::current().code(), "tr");
+        i18n::set_current(Lang::EN);
+    }
+
+    /// The tab of an e-invoice and of a UDF file named at launch says what it is in Turkish, and so
+    /// does the notice of a file that isn't there (an earlier build wrote the note in English).
+    #[test]
+    fn files_named_at_launch_are_spoken_of_in_the_interface_language() {
+        if !i18n::catalogs_embedded() {
+            eprintln!("skipped: built without craft-i18n (set MIGEZ_I18N_DIR)");
+            return;
+        }
+        let dir = files("open");
+        let browser = migez_engine::einvoice_browser().is_some();
+        let mut named = vec![path(&dir, "dilekce.udf"), path(&dir, "yok.pdf")];
+        if browser {
+            named.insert(0, path(&dir, "fatura.xml"));
+        } else {
+            eprintln!("e-invoice part skipped: no Edge, Chrome or Chromium is installed");
+        }
+        let mut app = turkish_app();
+        open_launch(&mut app, &named, false, false, false);
+        let notes: Vec<String> = app.views.iter().filter_map(|v| v.converted_note.clone()).collect();
+        i18n::set_current(Lang::EN);
+        let udf = notes.iter().find(|n| n.starts_with("dilekce.udf")).unwrap_or_else(|| panic!("no UDF note: {notes:?}"));
+        assert!(udf.starts_with("dilekce.udf, bir UDF dosyasından yeni bir PDF'ye dönüştürüldü.") && udf.ends_with(UDF_NOTE_TR), "{udf}");
+        if browser {
+            let einvoice = notes.iter().find(|n| n.starts_with("fatura.xml")).unwrap_or_else(|| panic!("no e-invoice note: {notes:?}"));
+            assert!(einvoice.starts_with("fatura.xml, bir e-Belge XML dosyasından yeni bir PDF'ye dönüştürüldü."), "{einvoice}");
+            assert!(einvoice.contains("Bu PDF, XML dosyasından Pdfrp'nin çizdiği bir görüntüdür"), "{einvoice}");
+            assert!(einvoice.ends_with("belgeyi düzenleyenin görünümünden farklıdır."), "Pdfrp's own layout drew it: {einvoice}");
+        }
+        let notice = app.toast.as_ref().map(|(m, _)| m.clone()).unwrap_or_default();
+        assert!(notice.starts_with("yok.pdf okunamadı: "), "{notice}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// `--combine` at launch: Combine's warning for a UDF file is in Turkish too.
+    #[test]
+    fn combine_at_launch_warns_in_the_interface_language() {
+        if !i18n::catalogs_embedded() {
+            eprintln!("skipped: built without craft-i18n (set MIGEZ_I18N_DIR)");
+            return;
+        }
+        let dir = files("combine");
+        let mut app = turkish_app();
+        open_launch(&mut app, &[path(&dir, "dilekce.udf")], false, true, false);
+        i18n::set_current(Lang::EN);
+        let notes: Vec<&String> = app.combine_draft.iter().flat_map(|f| f.notes.iter()).collect();
+        assert!(notes.iter().any(|n| n.contains(UDF_NOTE_TR)), "{notes:?}");
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
 

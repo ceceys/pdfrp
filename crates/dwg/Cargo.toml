@@ -1,0 +1,25 @@
+[package]
+name = "migez-dwg"
+description = "Drawings (DWG and DXF) to PDF: layouts as pages, layers as optional content, text in the standard Helvetica; reads nothing outside the drawing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+migez-cos = { workspace = true }
+migez-fonts = { workspace = true }
+thiserror = { workspace = true }
+# Pdfrp 2.0.0: DWG and DXF reading and the scene compiler, vendored with Pdfrp's changes
+# (vendor/acadrust/PDFRP-DEGISIKLIKLER.md). MPL-2.0, the third exception of AGENTS.md §1.2
+# (deny.toml). `render` is the scene compiler alone: no wgpu, and without `stroke-font` the
+# MPL-licensed single-stroke font is not built, so text comes out as runs Pdfrp sets in Helvetica.
+# `parallel` (rayon, already in the graph) reads DWG objects on all cores.
+acadrust = { path = "../../vendor/acadrust", version = "=0.6.9", default-features = false, features = ["parallel", "render"] }
+
+[features]
+# Made-up drawings (src/samples.rs), written with acadrust's DWG writer, for the engine's, the
+# CLI's, the tools' and the app's tests. Off in the product: the writer is never called there.
+test-samples = []

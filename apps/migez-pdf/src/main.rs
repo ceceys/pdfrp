@@ -14,7 +14,7 @@
 //!  --combine-view grid|list  --combine-zoom 60..200`
 //! `--combine files…` adds the files to the Combine files tab (File Explorer's "Combine files in
 //! Pdfrp", #585), of the Pdfrp already running when there is one.
-//! `--create-file <file>` converts the image, text, UDF or Office file into a new, unsaved tab (File
+//! `--create-file <file>` converts the image, text, UDF, e-invoice XML, DWG or DXF drawing or Office file into a new, unsaved tab (File
 //! Explorer's "Convert to PDF with Pdfrp"), of the Pdfrp already running when there is one.
 //!
 //! `--new-window` opens a window of its own. Without it, on Windows, a launch that only names files
@@ -53,8 +53,11 @@ mod text_scale;
 #[path = "windows_manifest.rs"]
 mod windows_manifest;
 
-/// Freedesktop app id: the `.desktop` file name and the hicolor icon name.
-const APP_ID: &str = "local.migez.MigEzPdf";
+/// Freedesktop app id: the `.desktop` file name and the hicolor icon name, and the macOS bundle
+/// identifier. Pdfrp 2.0.0: `io.github.ceceys.Pdfrp`, from the repository's address, before the
+/// first macOS and Linux release (the upstream id named the project's former name). Windows
+/// doesn't use it (its file associations have ProgIDs of their own, `kurulum/pdfrp.iss`).
+const APP_ID: &str = "io.github.ceceys.Pdfrp";
 
 /// The app icon (assets/pdfrp/, 256 px): the taskbar and Alt-Tab icon, and the Dock icon on
 /// macOS; the Windows title bar's comes from the exe's own icon (build.rs).
@@ -75,7 +78,7 @@ Options:
   --new-window                open a window of its own instead of passing the files to a running copy
   --create-images [images…]   put the images in one PDF and ask for the page DPI
   --combine files…            add the files to the Combine files tab, of a running copy if there is one
-  --create-file <file>        convert an image, text, UDF or Office file to a new PDF tab, of a running copy if there is one
+  --create-file <file>        convert an image, text, UDF, e-invoice XML, DWG or DXF drawing or Office file to a new PDF tab, of a running copy if there is one
   --control <file>            enable the UI control channel (migez-cli ui --control <file> …)
   --page N, --zoom 150, --layout continuous, --theme dark, …
                               view settings applied once the files are open
@@ -170,7 +173,7 @@ fn migrate_legacy_folders() {
 
 /// Desktop launchers (GNOME Files, KDE Dolphin…) only recognise an app as the default handler for a
 /// mime type if its `Exec` takes URIs (`%u`/`%U`), not just paths (`%F`); the packaged `.desktop`
-/// file uses `%U` accordingly (packaging/linux/local.migez.MigEzPdf.desktop). Decode a local
+/// file uses `%U` accordingly (packaging/linux/io.github.ceceys.Pdfrp.desktop). Decode a local
 /// `file://` argument (`file:///path` or `file://localhost/path`) to a plain path here so the rest
 /// of the app, which only ever opens paths, is unaffected. Other schemes (`http://`, `mailto:`…),
 /// URIs naming another host, and plain paths pass through untouched.
@@ -378,7 +381,7 @@ fn native_options(integrated: bool, app_frame: bool, renderer: eframe::Renderer)
         .with_inner_size([1440.0, 920.0])
         .with_min_inner_size(migez_ui_egui::MIN_WINDOW_SIZE)
         .with_drag_and_drop(true)
-        // Wayland app id: matches packaging/linux/local.migez.MigEzPdf.desktop.
+        // Wayland app id: matches packaging/linux/io.github.ceceys.Pdfrp.desktop.
         .with_app_id(APP_ID);
     // eframe replaces ICON_BIG with a system-sized icon on its first active frame.
     // An explicitly empty icon disables that setter (None selects eframe's default).
@@ -492,7 +495,8 @@ fn app_creator<'a>(
         started.set(true);
         let mut app = MigezApp::new();
         // Pdfrp: Office's installed apps read in the background, and Turkish Windows OCR as
-        // the starting text recognition where Windows has it; saved settings follow.
+        // the starting text recognition where Windows has it (2.0.0, macOS and Linux: Tesseract
+        // with its Turkish data, where it is installed); saved settings follow.
         app.start_platform_services();
         // First start (or settings from before Units existed): the region's unit.
         app.units = migez_ui_egui::units::Unit::system();
@@ -506,12 +510,16 @@ fn app_creator<'a>(
         }) {
             app.restore(&json);
         }
+        // Pdfrp 2.0.0: the interface language now, before anything below says something (the
+        // files named at launch open before the first frame, which is where it is set otherwise).
+        let options = startup::apply_language(&mut app, options);
         // Pdfrp 1.1.0: the update check asks GitHub (or, for testing, the local files
         // MIGEZ_UPDATE_URL names) and starts a checked installer as the app exits. At start (once a
         // day, if Preferences allows) only in a release build of a copy that isn't portable or
         // driven through --control (an agent, a test), unless MIGEZ_UPDATE_URL names a test
-        // source; Help ▸ Check for updates… asks whenever it is chosen.
-        #[cfg(target_os = "windows")]
+        // source; Help ▸ Check for updates… asks whenever it is chosen. 2.0.0: on macOS and Linux
+        // too, with the copy's own package (the disk image, the AppImage or the Debian package),
+        // and offline translation with the helper in the package (`migez_translate::helper`).
         {
             use migez_ui_egui::updates;
             app.set_update_source(updates::UpdateSource::Environment);
@@ -586,19 +594,7 @@ fn app_creator<'a>(
             );
         }
         let defer_layout = two_paged && !files.is_empty() && !create_images;
-        if create_images {
-            if let Err(e) = app.begin_image_import_paths(&files) {
-                app.notify(e);
-            }
-        } else if combine {
-            app.reopen_last_files(&[]);
-            app.combine_paths(&files);
-        } else {
-            // With the preference on, last session's files come back first; files named on
-            // the command line open after them, in front (#442).
-            app.reopen_last_files(&files);
-            startup::open_files(&mut app, &files, two_paged);
-        }
+        startup::open_launch(&mut app, &files, create_images, combine, two_paged);
         for (k, v) in options {
             let result = if defer_layout && k == "layout" { app.set_launch_layout(&v) } else { app.set_option(&k, &v) };
             if let Err(e) = result {

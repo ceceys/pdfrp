@@ -20,6 +20,16 @@ thread of its own and shows the result.
 4. `clean_old_downloads` (at start) removes what earlier updates left in %TEMP%: only folders named
    as `download` names them, holding nothing but installers, an hour old or more.
 
+2.0.0, macOS and Linux: the same check, download and SHA-256 check, for the copy's own package
+(`Package`, `src/package.rs`): `Pdfrp-X.Y.Z-macos-aarch64.dmg` or `…-macos-x86_64.dmg` on macOS;
+on Linux `Pdfrp-X.Y.Z-x86_64.AppImage` when the copy runs from an AppImage (`APPIMAGE`), else
+`pdfrp_X.Y.Z_amd64.deb`. Every release carries all of them, and its SHA256SUMS.txt lists each.
+As the app exits, Finder opens the disk image (`Verified::open_with`), the system's software
+installer opens the Debian package, and a new AppImage takes the old one's place and starts
+(`Verified::replace_and_start`); the app's `updates::system_launcher` decides which. The latest
+release must be an application release (`v1.2.3`): the language modules' release (`models-v3.0`)
+is never made the latest one, and reads as an unusable answer if it is.
+
 What leaves the computer: HTTPS requests to `api.github.com`, `github.com` (only this repository's
 release downloads, `/ceceys/pdfrp/releases/download/`) and GitHub's file hosts
 (`objects.githubusercontent.com`, `release-assets.githubusercontent.com`), with a

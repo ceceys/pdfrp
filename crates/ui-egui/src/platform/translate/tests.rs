@@ -174,7 +174,7 @@ fn removing_a_language_stops_the_helper_and_takes_both_modules() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-/// Legal review (26.11.2026), condition (b): module downloads carry the update check's
+/// Review (26.11.2026), condition (b): module downloads carry the update check's
 /// User-Agent, through the same client constructor (`migez_update::github_transport`, via
 /// `migez_translate::Source`).
 #[test]
@@ -183,10 +183,10 @@ fn module_downloads_use_the_update_checks_user_agent() {
     assert_eq!(crate::updates::user_agent(), migez_update::user_agent(migez_engine::build_info::PRODUCT_VERSION));
 }
 
-/// The Turkish the interface shows is the legal review's, word for word (27.11.2026), and the
+/// The Turkish the interface shows is reviewed wording, word for word (27.11.2026), and the
 /// English is the code's.
 #[test]
-fn the_wordings_are_the_legal_reviews_in_turkish_and_english() {
+fn the_wordings_are_the_reviewed_ones_in_turkish_and_english() {
     use crate::i18n::{Lang, tr};
     let Some(turkish) = Lang::from_code("tr") else {
         println!("SKIP: no Turkish catalog embedded (MIGEZ_I18N_DIR)");

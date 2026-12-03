@@ -1,0 +1,17 @@
+[package]
+name = "migez-xslt"
+description = "An XSLT 1.0 and XPath 1.0 processor for untrusted stylesheets: no document(), no external entities, no script extensions, no file or network access"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Already in the graph (xfa, xfdf, create): parses the source and the stylesheet. DTDs are refused.
+roxmltree = "0.21"
+
+[dev-dependencies]
+# Already in the graph (create): tests/gib.rs reads the stylesheets e-invoices embed in base64.
+base64 = "0.23"

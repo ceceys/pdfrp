@@ -9,6 +9,10 @@ use crate::MigezApp;
 use crate::widgets;
 
 #[cfg(test)]
+mod cad_tests;
+#[cfg(test)]
+mod einvoice_tests;
+#[cfg(test)]
 mod udf_tests;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -105,8 +109,8 @@ fn stem(name: &str) -> &str {
 }
 
 /// Pdfrp: what is said of a UDF file with an electronic signature, before it is converted
-/// (`Dialog::UdfSigned`) and above the PDF made from it. The Turkish is the legal review's
-/// wording, word for word (26.11.2026): change neither without it.
+/// (`Dialog::UdfSigned`) and above the PDF made from it. The Turkish is reviewed wording, word
+/// for word (26.11.2026): change neither without a new review.
 pub(crate) const UDF_SIGNED_NOTE: &str = migez_engine::UDF_SIGNED_NOTE;
 
 /// Pdfrp: what is said of a UDF file without one (the same review's wording).
@@ -130,6 +134,84 @@ pub(crate) fn udf_caution(signed: bool) -> &'static str {
 /// becomes a PDF as it joins the list, and the combined PDF has no signature of it either.
 pub(crate) fn udf_combine_note(name: &str, bytes: &[u8]) -> Option<String> {
     (migez_engine::source_kind(name, bytes) == Some(migez_engine::SourceKind::Udf)).then(|| udf_caution(migez_engine::udf_signed(bytes)).to_owned())
+}
+
+/// Pdfrp 2.0.0: what the tab of a PDF converted from the e-invoice XML file `name` says above its
+/// pages: that it was converted, what the PDF is not, and, when `own_layout` is false (Pdfrp's
+/// layout drew it), that it differs from the issuer's. The notes are reviewed wording (02.12.2026):
+/// change them only after a new review.
+pub(crate) fn einvoice_note(name: &str, own_layout: bool) -> String {
+    let converted = crate::i18n::fmt(
+        tl!("{name} was converted from an e-document XML file into a new PDF. Saving writes a PDF; the XML file is not changed."),
+        &[("name", name)],
+    );
+    let mut note = format!("{converted} {}", tl!(migez_engine::EINVOICE_NOTE));
+    if !own_layout {
+        note.push(' ');
+        note.push_str(tl!(migez_engine::EINVOICE_FALLBACK_NOTE));
+    }
+    note
+}
+
+/// Pdfrp 2.0.0: what Combine's Warnings column says of an e-invoice XML file `name`.
+pub(crate) fn einvoice_combine_note(name: &str, bytes: &[u8]) -> Option<String> {
+    (migez_engine::source_kind(name, bytes) == Some(migez_engine::SourceKind::EInvoice)).then(|| tl!(migez_engine::EINVOICE_NOTE).to_owned())
+}
+
+/// Pdfrp 2.0.0: what the tab of a PDF converted from the drawing `name` says above its pages:
+/// that it was converted, what the PDF is, and what the conversion assumed or left out.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn cad_note(name: &str, info: &migez_engine::CadInfo) -> String {
+    let converted = crate::i18n::fmt(
+        tl!("{name} was converted from a DWG or DXF drawing into a new PDF. Saving writes a PDF; the drawing file is not changed."),
+        &[("name", name)],
+    );
+    let mut note = format!("{converted} {}", tl!(migez_engine::CAD_NOTE));
+    for n in &info.notes {
+        note.push(' ');
+        note.push_str(&cad_note_text(n));
+    }
+    note
+}
+
+/// Pdfrp 2.0.0: one thing converting a drawing assumed or left out, in the interface language.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn cad_note_text(note: &migez_engine::CadNote) -> String {
+    use migez_engine::CadNote;
+    let count = |template: &str, n: &usize| crate::i18n::fmt(template, &[("n", &n.to_string())]);
+    match note {
+        CadNote::Recovered => tl!("Part of the file could not be read; it may be damaged. What could be read was drawn.").to_owned(),
+        CadNote::NotPlotted(n) => count(tl!("{n} layer(s) that don't plot (set not to plot, or Defpoints) were left out."), n),
+        CadNote::TurkishLetters(n) => {
+            count(tl!("{n} letter(s) the drawing stores as Ý Þ Ð ý þ ð were read as the Turkish İ Ş Ğ ı ş ğ: its code page is Turkish."), n)
+        }
+        CadNote::Undrawable(n, c) => crate::i18n::fmt(
+            tl!("{n} character(s) Helvetica can't draw were written as \"?\", the first \"{c}\" ({code})."),
+            &[("n", &n.to_string()), ("c", &c.to_string()), ("code", &format!("U+{:04X}", u32::from(*c)))],
+        ),
+        CadNote::NotDrawn(n, kinds) => {
+            crate::i18n::fmt(tl!("{n} object(s) Pdfrp can't draw yet were left out: {kinds}."), &[("n", &n.to_string()), ("kinds", kinds)])
+        }
+        CadNote::Images(n) => count(tl!("{n} image(s) and underlay(s) were left out: Pdfrp doesn't open files a drawing refers to."), n),
+        CadNote::Xrefs(n) => count(tl!("{n} external reference(s) (xrefs) were left out: Pdfrp doesn't open other drawings."), n),
+        CadNote::ConstructionLines(n) => count(tl!("{n} construction line(s) (XLINE, RAY) were left out."), n),
+        CadNote::ShapeText(n) => count(tl!("{n} text(s) in shape-file (SHX shape) styles were left out."), n),
+        CadNote::Inserts(n) => count(tl!("{n} block insert(s) in a cycle, nested too deeply or in too large an array were left out."), n),
+        CadNote::Gradients(n) => count(tl!("{n} gradient fill(s) were drawn in one colour."), n),
+        CadNote::TooManyPieces => tl!("The drawing makes more pieces on a page than Pdfrp draws; the rest was left out.").to_owned(),
+        CadNote::ScaledToFit(layout) => {
+            crate::i18n::fmt(tl!("Layout {layout} is larger than its paper and was scaled down to fit."), &[("layout", layout)])
+        }
+        CadNote::ModelFitted(units) => crate::i18n::fmt(
+            tl!("The drawing has no layout to print, so model space was fitted on an A3 page: 1 mm on paper is {units} drawing unit(s)."),
+            &[("units", units)],
+        ),
+    }
+}
+
+/// Pdfrp 2.0.0: what Combine's Warnings column says of a drawing `name`.
+pub(crate) fn cad_combine_note(name: &str, bytes: &[u8]) -> Option<String> {
+    (migez_engine::source_kind(name, bytes) == Some(migez_engine::SourceKind::Cad)).then(|| tl!(migez_engine::CAD_NOTE).to_owned())
 }
 
 /// Pdfrp: a UDF file with an electronic signature, held back from conversion until the user has
@@ -176,18 +258,38 @@ impl MigezApp {
     pub(crate) fn open_converted(&mut self, name: &str, bytes: &[u8]) -> Option<Result<(), String>> {
         use migez_engine::SourceKind;
         let kind = migez_engine::source_kind(name, bytes);
-        if !matches!(kind, Some(SourceKind::Image | SourceKind::Text | SourceKind::Office | SourceKind::Udf)) {
+        if !matches!(kind, Some(SourceKind::Image | SourceKind::Text | SourceKind::Office | SourceKind::Udf | SourceKind::EInvoice | SourceKind::Cad))
+        {
             return None;
         }
-        let created = self.session.convert_to_pdf(name, &Arc::new(bytes.to_vec())).map(|(_, pdf)| pdf);
+        // Pdfrp: a UDF file (2.0.0: an e-invoice or a drawing) becomes a new PDF: its tab says
+        // so, and what the PDF is not. The note is the tab's own, above its pages, until it is
+        // dismissed. An e-invoice's note says whether its own stylesheet drew it, a drawing's
+        // what was left out.
+        let mut note = None;
+        let created = match kind {
+            Some(SourceKind::EInvoice) => self.session.create_from_einvoice(name, bytes).map(|(pdf, info)| {
+                note = Some(einvoice_note(name, info.own_stylesheet));
+                pdf
+            }),
+            #[cfg(not(target_arch = "wasm32"))]
+            Some(SourceKind::Cad) => self.session.create_from_cad(name, bytes).map(|(pdf, info)| {
+                note = Some(cad_note(name, &info));
+                pdf
+            }),
+            _ => {
+                if kind == Some(SourceKind::Udf) {
+                    note = Some(udf_note(name, migez_engine::udf_signed(bytes)));
+                }
+                self.session.convert_to_pdf(name, &Arc::new(bytes.to_vec())).map(|(_, pdf)| pdf)
+            }
+        };
         let opened = self.open_converted_pdf(name, created.map_err(|e| e.to_string()));
-        // Pdfrp: a UDF file becomes a new PDF: its tab says so, and what the PDF is not. The
-        // note is the tab's own, above its pages, until it is dismissed.
         if opened.is_ok()
-            && kind == Some(SourceKind::Udf)
+            && let Some(note) = note
             && let Some(view) = self.views.last_mut()
         {
-            view.converted_note = Some(udf_note(name, migez_engine::udf_signed(bytes)));
+            view.converted_note = Some(note);
         }
         Some(opened)
     }

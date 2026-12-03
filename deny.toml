@@ -72,10 +72,21 @@ allow = ["OFL-1.1", "Ubuntu-font-1.0"]
 # Pdfrp 1.2.0: fxtranslate (vendor/fxtranslate), the engine of the offline translation helper, is
 # MPL-2.0 (file-level copyleft). It is built into pdfrp-ceviri.exe only, a separate program Pdfrp
 # starts; never linked into Pdfrp. Its source and the two Windows patches stay in this repository
-# (vendor/fxtranslate/PDFRP-DEGISIKLIKLER.md) and NOTICE says where. Legal review 26.11.2026,
+# (vendor/fxtranslate/PDFRP-DEGISIKLIKLER.md) and NOTICE says where. Review 26.11.2026,
 # owner's instruction 27.11.2026.
 [[licenses.exceptions]]
 crate = "fxtranslate"
+allow = ["MPL-2.0"]
+
+# Pdfrp 2.0.0: acadrust (vendor/acadrust), the DWG and DXF reader and scene compiler behind
+# crates/dwg, is MPL-2.0 (file-level copyleft). Unlike fxtranslate it is linked into Pdfrp itself:
+# Pdfrp's own files stay MIT as a "Larger Work" (MPL 3.3). Its source and Pdfrp's changes stay in
+# this repository, every changed file with the MPL notice (vendor/acadrust/PDFRP-DEGISIKLIKLER.md),
+# and NOTICE says where. Its single-stroke fallback font (MPL-2.0) is not built (no `stroke-font`
+# feature), so it can't reach a PDF. Owner's approval 02.12.2026 (AGENTS.md §1.2, third
+# exception).
+[[licenses.exceptions]]
+crate = "acadrust"
 allow = ["MPL-2.0"]
 
 # winprint (craft-print's Windows spooler, #1107) lists reqwest as a build-dependency for its

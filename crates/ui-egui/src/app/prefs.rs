@@ -161,6 +161,9 @@ impl MigezApp {
             "trusted": trusted,
             "custom_stamps": stamps_ui::encode(&self.custom_stamps),
             "javascript": self.session.javascript(),
+            // Pdfrp 2.0.0: Preferences ▸ Drawings.
+            "cad_colors": self.session.cad_settings().colors_name(),
+            "cad_turkish_letters": self.session.cad_settings().turkish_letters,
             "actions": actions_ui::encode(&self.custom_actions),
             "combine_columns": self.combine_columns.to_json(),
             "combine_view": self.combine_view.as_str(),
@@ -578,6 +581,15 @@ impl MigezApp {
         if let Some(on) = v["javascript"].as_bool() {
             self.session.set_javascript(on);
         }
+        // Pdfrp 2.0.0: Preferences ▸ Drawings; an unknown value keeps the default.
+        let mut cad = self.session.cad_settings();
+        if let Some(colors) = v["cad_colors"].as_str().and_then(|name| cad.with_colors_name(name)) {
+            cad = colors;
+        }
+        if let Some(on) = v["cad_turkish_letters"].as_bool() {
+            cad.turkish_letters = on;
+        }
+        self.session.set_cad_settings(cad);
         if let Ok(pems) = serde_json::from_value::<Vec<String>>(v["trusted"].clone()) {
             let certs = pems.iter().filter_map(|p| migez_engine::sign::x509::load_certificates(p.as_bytes()).ok()).flatten().collect();
             self.apply_trusted_certificates(certs);

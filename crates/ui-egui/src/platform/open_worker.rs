@@ -22,6 +22,12 @@ pub(crate) enum ResultKind {
     Conversion(Arc<Vec<u8>>),
     /// An Office document LibreOffice converted here, off the frame thread, or why it couldn't.
     Converted(Result<Arc<Vec<u8>>, String>),
+    /// Pdfrp 2.0.0: a UBL-TR e-invoice the browser printed here, off the frame thread, and whether
+    /// its own stylesheet drew it (else Pdfrp's layout), or why it couldn't.
+    ConvertedEInvoice(Result<(Arc<Vec<u8>>, bool), String>),
+    /// Pdfrp 2.0.0: a DWG or DXF drawing converted here, off the frame thread, with what the
+    /// conversion found, or why it couldn't.
+    ConvertedCad(Result<(Arc<Vec<u8>>, migez_engine::CadInfo), String>),
     Prepared {
         bytes: Arc<Vec<u8>>,
         result: Box<Result<PreparedDocument, OpenError>>,
@@ -223,6 +229,14 @@ fn prepare(job: Job) -> ResultKind {
         Some(SourceKind::Image | SourceKind::Text | SourceKind::Udf) => return ResultKind::Conversion(bytes),
         // LibreOffice takes seconds: it runs here, and the frame thread only opens the result.
         Some(SourceKind::Office) => return ResultKind::Converted(migez_engine::office_to_pdf(&job.name, &bytes).map_err(|e| e.to_string())),
+        // Pdfrp 2.0.0: the browser takes a second or more: it prints the e-invoice here.
+        Some(SourceKind::EInvoice) => {
+            return ResultKind::ConvertedEInvoice(
+                migez_engine::einvoice_to_pdf(&job.name, &bytes).map(|(pdf, info)| (Arc::new(pdf), info.own_stylesheet)).map_err(|e| e.to_string()),
+            );
+        }
+        // Pdfrp 2.0.0: a large drawing takes a second or two: it is drawn here.
+        Some(SourceKind::Cad) => return ResultKind::ConvertedCad(job.context.cad_to_pdf(&job.name, &bytes).map_err(|e| e.to_string())),
         Some(SourceKind::Pdf) | None => {}
     }
     let result = job.context.prepare_open(job.name, job.path, bytes.clone(), job.password.as_deref().map(String::as_str));

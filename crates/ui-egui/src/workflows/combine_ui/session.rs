@@ -285,11 +285,24 @@ impl MigezApp {
             if migez_engine::udf_signed(&bytes) && udf.is_some() {
                 self.notify(format!("{name}: {}", crate::create_ui::udf_caution(true)));
             }
+            // Pdfrp 2.0.0: an e-invoice's row says what the PDF made of it is not, and a drawing's
+            // what the PDF is.
+            let udf =
+                udf.or_else(|| crate::create_ui::einvoice_combine_note(&name, &bytes)).or_else(|| crate::create_ui::cad_combine_note(&name, &bytes));
             let note = match (note, udf) {
                 (Some(origin), Some(udf)) => Some(format!("{origin} {udf}")),
                 (origin, udf) => origin.or(udf),
             };
-            let (bytes, assessed) = match self.session.as_pdf_inline(&name, &bytes) {
+            // An e-invoice is printed by the browser, which took 1.5 to 2 seconds a document with
+            // Edge (GİB's samples): Combine waits for it, and for a drawing (up to a second or two
+            // for a large one; Office documents, which take longer, are still refused here).
+            let converted =
+                if matches!(migez_engine::source_kind(&name, &bytes), Some(migez_engine::SourceKind::EInvoice | migez_engine::SourceKind::Cad)) {
+                    self.session.as_pdf(&name, &bytes)
+                } else {
+                    self.session.as_pdf_inline(&name, &bytes)
+                };
+            let (bytes, assessed) = match converted {
                 Ok(pdf) => {
                     let assessed = assess(&pdf, None);
                     (pdf, assessed)

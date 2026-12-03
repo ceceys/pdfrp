@@ -3998,13 +3998,13 @@ document scrollbar width	Wide	Geniş
 	Save page as image…	Sayfayı görüntü olarak kaydet…
 	All pages or a range	Tüm sayfalar ya da aralık
 	{name} can't be converted to PDF: that needs {app} or LibreOffice, and neither is installed on this computer.	{name} PDF'ye dönüştürülemedi: bunun için bu bilgisayarda {app} ya da LibreOffice kurulu olmalı; ikisi de bulunamadı.
-# UDF dosyaları (UYAP Doküman Editörü'nün kullandığı), Pdfrp 1.2.0. İmza uyarısı ve görünüm notu hukuk incelemesinin metnidir (26.11.2026; imza uyarısında "PDF'ye" düzeltmesi 27.11.2026), harfi harfine; inceleme olmadan değiştirilmez.
+# UDF dosyaları (UYAP Doküman Editörü'nün kullandığı), Pdfrp 1.2.0. İmza uyarısı ve görünüm notu gözden geçirilmiş metindir (26.11.2026; imza uyarısında "PDF'ye" düzeltmesi 27.11.2026), harfi harfine; yeniden gözden geçirilmeden değiştirilmez.
 	UDF files used by the UYAP Document Editor	UYAP Doküman Editörü'nün kullandığı UDF dosyaları
 	{name} was converted from a UDF file into a new PDF. Saving writes a PDF; the UDF file is not changed.	{name}, bir UDF dosyasından yeni bir PDF'ye dönüştürüldü. Kaydettiğinizde PDF olarak kaydedilir; UDF dosyası değişmez.
 	This UDF file contains an electronic signature. Pdfrp does not verify the signature and does not carry it over to the PDF; the PDF to be created does not replace the signed document. Where the signed document is required, use and keep the UDF file itself. The appearance may differ from how it looks in the UYAP Document Editor.	Bu UDF dosyasında elektronik imza bulunuyor. Pdfrp imzayı doğrulamaz ve PDF'ye taşımaz; oluşturulacak PDF imzalı belgenin yerine geçmez. İmzalı belge gereken yerde UDF dosyasının kendisini kullanın ve saklayın. Görünüm UYAP Doküman Editörü'ndekinden farklı olabilir.
 	The appearance may differ from how it looks in the UYAP Document Editor.	Görünüm UYAP Doküman Editörü'ndekinden farklı olabilir.
 	Convert to PDF	PDF'ye dönüştür
-# Pdfrp 1.2.0: çevrimdışı çeviri. İndirme sorusu, panelin notu, Hakkında'daki lisans satırları ve NOTICE paragrafı hukuk incelemesinin metnidir (27.11.2026), harfi harfine; inceleme olmadan değiştirilmez.
+# Pdfrp 1.2.0: çevrimdışı çeviri. İndirme sorusu, panelin notu, Hakkında'daki lisans satırları ve NOTICE paragrafı gözden geçirilmiş metindir (27.11.2026), harfi harfine; yeniden gözden geçirilmeden değiştirilmez.
 	Translate…	Çevir…
 	Download language module?	Dil modülü indirilsin mi?
 	Download language modules?	Dil modülleri indirilsin mi?
@@ -4048,3 +4048,57 @@ module	Cancel	Vazgeç
 	Installed · {size}	Kurulu · {size}
 	Partly installed · {size} to download	Kısmen kurulu · {size} indirilecek
 	Not installed · {size} to download	Kurulu değil · {size} indirilecek
+# Metin bul ve karart ▸ Kalıplar: Türkiye kalıp seti, 1.3.0.
+	Pattern set	Kalıp seti
+	Turkey	Türkiye
+	All patterns in the set	Setteki tüm kalıplar
+	T.C. Identity Numbers	T.C. Kimlik Numaraları
+	Tax Identification Numbers (VKN)	Vergi Kimlik Numaraları (VKN)
+	IBAN Numbers (TR)	IBAN Numaraları (TR)
+	Phone Numbers (Turkey)	Telefon Numaraları (Türkiye)
+	Vehicle Registration Plates	Araç Plakaları
+	IBAN Numbers	IBAN Numaraları
+# e-Fatura, e-Arşiv ve e-İrsaliye XML dosyaları (UBL-TR), 1.3.0. Sekme notu ve kendi yerleşim notu gözden geçirilmiş metindir (02.12.2026), harfi harfine; yeniden gözden geçirilmeden değiştirilmez.
+	e-Invoices and e-despatch advices (XML)	e-Fatura, e-Arşiv ve e-İrsaliye (XML)
+	{name} was converted from an e-document XML file into a new PDF. Saving writes a PDF; the XML file is not changed.	{name}, bir e-Belge XML dosyasından yeni bir PDF'ye dönüştürüldü. Kaydettiğinizde PDF olarak kaydedilir; XML dosyası değişmez.
+	This PDF is a rendering Pdfrp made from the XML file and is not meant to replace it; keep the XML file. The XML signature is not checked and is not carried over to the PDF.	Bu PDF, XML dosyasından Pdfrp'nin çizdiği bir görüntüdür ve XML dosyasının yerine kullanılmak üzere hazırlanmamıştır; XML dosyasını saklayın. XML'deki imza doğrulanmaz ve PDF'ye taşınmaz.
+	The file has no usable layout template, so the page was drawn with Pdfrp's own layout; it differs from the issuer's layout.	Dosyada kullanılabilir bir görünüm şablonu bulunmadığından sayfa Pdfrp'nin kendi yerleşimiyle çizildi; belgeyi düzenleyenin görünümünden farklıdır.
+	{file}: showing e-invoices as PDF needs Microsoft Edge, Google Chrome or Chromium, and none of them is installed on this computer	{file}: e-Belgeleri PDF olarak göstermek için Microsoft Edge, Google Chrome ya da Chromium gerekir; bu bilgisayarda hiçbiri kurulu değil
+	{file}: this XML file is not a UBL-TR e-invoice, e-despatch advice or response	{file}: bu XML dosyası bir UBL-TR e-Fatura, e-İrsaliye ya da yanıt belgesi değil
+	{file}: e-invoice XML files can't be added here yet; open it with File ▸ Open, which converts it to a PDF	{file}: e-Belge XML dosyaları buraya henüz eklenemiyor; Dosya menüsündeki Aç ile açın, PDF'ye dönüştürülür
+# Metin bul ve karart: kalıp satırının altındaki not ve bir şey işaretlenince sayımın altındaki hatırlatma, 1.3.0. Gözden geçirilmiş metindir (02.12.2026), harfi harfine; yeniden gözden geçirilmeden değiştirilmez.
+	Patterns are an aid and do not find every piece of personal data; review the whole document before redacting.	Kalıplar yardımcıdır, her kişisel veriyi bulmaz; karartmadan önce belgenin tamamını gözden geçirin.
+	Some places you want to redact may not be marked; review the whole document before applying the redactions.	Karartmak istediğiniz bazı yerler işaretlenmemiş olabilir; karartmayı uygulamadan önce belgenin tamamını gözden geçirin.
+# DWG ve DXF çizimleri, 2.0.0: Aç süzgeci ve Tercihler ▸ Çizimler kartı (aynı başlık), sekme notu, dönüştürme notları, kartın seçenekleri, hata iletileri. Süzgeç adı, sekme notu, katman ve bozuk dosya notları, Türkçe harf açıklaması ve okunamayan çizim iletisi gözden geçirilmiş metindir, harfi harfine; yeniden gözden geçirilmeden değiştirilmez.
+	Drawings (DWG, DXF)	Çizimler (DWG, DXF)
+	{name} was converted from a DWG or DXF drawing into a new PDF. Saving writes a PDF; the drawing file is not changed.	{name}, bir DWG ya da DXF çiziminden yeni bir PDF'ye dönüştürüldü. Kaydettiğinizde PDF olarak kaydedilir; çizim dosyası değişmez.
+	Pdfrp drew this PDF from the drawing as it reads it; it may differ from how AutoCAD plots it. Text is set in Helvetica.	Bu PDF'yi Pdfrp, çizimi kendi okuduğu gibi çizerek oluşturdu; AutoCAD'de alınan çıktıdan farklı olabilir. Yazılar Helvetica yazı tipiyle yazılır.
+	Part of the file could not be read; it may be damaged. What could be read was drawn.	Dosyanın bir kısmı okunamadı; dosya bozuk olabilir. Okunabilen kısmı çizildi.
+	{n} layer(s) that don't plot (set not to plot, or Defpoints) were left out.	Çizdirilmeyen {n} katman (çizdirilmeyecek olarak ayarlanmış katmanlar ya da Defpoints) dışarıda bırakıldı.
+	{n} letter(s) the drawing stores as Ý Þ Ð ý þ ð were read as the Turkish İ Ş Ğ ı ş ğ: its code page is Turkish.	Çizimde Ý Þ Ð ý þ ð olarak saklanan {n} harf, Türkçe İ Ş Ğ ı ş ğ olarak okundu: çizimin kod sayfası Türkçe.
+	{n} character(s) Helvetica can't draw were written as "?", the first "{c}" ({code}).	Helvetica'nın çizemediği {n} karakter "?" olarak yazıldı; ilki "{c}" ({code}).
+	{n} object(s) Pdfrp can't draw yet were left out: {kinds}.	Pdfrp'nin henüz çizemediği {n} nesne dışarıda bırakıldı: {kinds}.
+	{n} image(s) and underlay(s) were left out: Pdfrp doesn't open files a drawing refers to.	{n} resim ve altlık dışarıda bırakıldı: Pdfrp, çizimin başvurduğu dosyaları açmaz.
+	{n} external reference(s) (xrefs) were left out: Pdfrp doesn't open other drawings.	{n} dış başvuru (xref) dışarıda bırakıldı: Pdfrp başka çizimleri açmaz.
+	{n} construction line(s) (XLINE, RAY) were left out.	{n} yapı çizgisi (XLINE, RAY) dışarıda bırakıldı.
+	{n} text(s) in shape-file (SHX shape) styles were left out.	Şekil dosyası (SHX şekil) stilindeki {n} yazı dışarıda bırakıldı.
+	{n} block insert(s) in a cycle, nested too deeply or in too large an array were left out.	Döngüye giren, çok derin iç içe geçen ya da çok büyük bir dizideki {n} blok yerleşimi dışarıda bırakıldı.
+	{n} gradient fill(s) were drawn in one colour.	{n} geçişli dolgu tek renkle çizildi.
+	The drawing makes more pieces on a page than Pdfrp draws; the rest was left out.	Çizim bir sayfada Pdfrp'nin çizdiğinden çok parça içeriyor; kalanı dışarıda bırakıldı.
+	Layout {layout} is larger than its paper and was scaled down to fit.	{layout} düzeni kâğıdından büyük; sığması için küçültüldü.
+	The drawing has no layout to print, so model space was fitted on an A3 page: 1 mm on paper is {units} drawing unit(s).	Çizimde yazdırılacak bir düzen olmadığından model alanı bir A3 sayfaya sığdırıldı: kâğıtta 1 mm, {units} çizim birimidir.
+	As drawn	Çizildiği gibi
+	Black only	Yalnız siyah
+	Black only prints every line and text in black, so light colours such as yellow stay readable on paper.	Yalnız siyah, bütün çizgi ve yazıları siyah basar; böylece sarı gibi açık renkler de kâğıtta okunur.
+	Read Ý, Þ and Ð as İ, Ş and Ğ in drawings with the Turkish code page	Türkçe kod sayfalı çizimlerde Ý, Þ ve Ð'yi İ, Ş ve Ğ olarak oku
+	Some drawings store these Turkish letters that way. Turn this off for a drawing that really uses Ý, Þ or Ð.	Bazı çizimler bu Türkçe harfleri böyle saklar. Gerçekten Ý, Þ ya da Ð kullanan bir çizim için bunu kapatın.
+	{file}: this is not a DWG or DXF drawing	{file}: bu bir DWG ya da DXF çizimi değil
+	{file}: the drawing could not be read; the file may be damaged	{file}: çizim okunamadı; dosya bozuk olabilir
+	{file}: this DWG version ({version}) can't be read	{file}: bu DWG sürümü ({version}) okunamıyor
+	{file}: the drawing is empty; there is nothing in it to draw	{file}: çizim boş; içinde çizilecek bir şey yok
+	{file}: the drawing is too large to convert	{file}: çizim dönüştürülemeyecek kadar büyük
+	{file}: DWG and DXF drawings can't be added here yet; open it with File ▸ Open, which converts it to a PDF	{file}: DWG ve DXF çizimleri buraya henüz eklenemiyor; Dosya menüsündeki Aç ile açın, PDF'ye dönüştürülür
+	{file}: DWG and DXF drawings can't be converted in the browser yet	{file}: DWG ve DXF çizimleri tarayıcıda henüz dönüştürülemiyor
+# Hakkında ▸ Lisanslar: çizim okuyucu (acadrust, ACadSharp) ve marka satırı, 2.0.0. Gözden geçirilmiş metindir, harfi harfine; yeniden gözden geçirilmeden değiştirilmez. acadrust satırının İngilizcesi fxtranslate satırıyla aynı, çevirisi yukarıda.
+	MIT License · Copyright (c) 2021 Albert Domenech · part of acadrust's DWG reader is adapted from it; the notice is in NOTICE.txt	MIT Lisansı · Copyright (c) 2021 Albert Domenech · acadrust'ın DWG okuyucusunun bir kısmı bundan uyarlanmıştır; bildirim NOTICE.txt dosyasındadır
+	AutoCAD and DWG are registered trademarks or trademarks of Autodesk, Inc. Pdfrp is not affiliated with Autodesk.	AutoCAD ve DWG, Autodesk, Inc.'in tescilli markaları ya da markalarıdır. Pdfrp'nin Autodesk ile bir bağlantısı yoktur.

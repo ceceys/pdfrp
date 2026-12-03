@@ -4,6 +4,12 @@
 //! can run ([`helper_exe`]). It starts on the first translation, stays open for the next ones and
 //! ends with Pdfrp (its stdin closes); Pdfrp stops it before a module is installed or removed,
 //! because the helper keeps its model files mapped and Windows won't delete those.
+//!
+//! 2.0.0, macOS and Linux: the same two builds, named `pdfrp-ceviri`. In the macOS app they are
+//! beside the program (`Pdfrp.app/Contents/MacOS/ceviri/…`); the Linux packages put them under
+//! `lib/pdfrp/` beside `bin/` (`/usr/lib/pdfrp/ceviri/…`, the AppImage's `usr/lib/pdfrp/ceviri/…`).
+//! On 64-bit ARM (Apple silicon) the fast build is the i8mm kernel's, in `ceviri/i8mm/`: it needs
+//! the int8 matrix instructions of Apple M2 and later; an M1 runs the portable build.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -16,32 +22,45 @@ use crate::manifest::Direction;
 
 /// The helper's file name.
 pub const EXE: &str = if cfg!(windows) { "pdfrp-ceviri.exe" } else { "pdfrp-ceviri" };
-/// Where the AVX2 build is, under Pdfrp's folder (about five times faster).
+/// Where the AVX2 build is, under Pdfrp's folder (x86-64; about five times faster).
 pub const AVX2_DIR: [&str; 2] = ["ceviri", "avx2"];
-/// Where the build that runs on any x86-64 processor is.
+/// Where the i8mm build is (64-bit ARM, Armv8.6's int8 matrix instructions).
+pub const I8MM_DIR: [&str; 2] = ["ceviri", "i8mm"];
+/// Where this processor family's fast build is: [`AVX2_DIR`] on x86-64, [`I8MM_DIR`] on 64-bit ARM.
+pub const FAST_DIR: [&str; 2] = if cfg!(target_arch = "aarch64") { I8MM_DIR } else { AVX2_DIR };
+/// Where the build that runs on any processor of the family is.
 pub const PORTABLE_DIR: [&str; 2] = ["ceviri", "portable"];
+/// Where a Linux package keeps the helper's builds, from the program's folder (`bin/`).
+pub const LINUX_LIB_DIR: [&str; 3] = ["..", "lib", "pdfrp"];
 
 /// The longest answer line read from the helper (a translation of the longest text it takes).
 const MAX_ANSWER: u64 = 16 << 20;
 
-/// Which build this processor runs: AVX2 when it has AVX2 (the macro also checks that the system
-/// saves the AVX registers), the portable build otherwise.
-pub fn use_avx2() -> bool {
+/// Which build this processor runs: the fast one when it has the instructions its kernel needs
+/// (x86-64: AVX2, and the macro also checks that the system saves the AVX registers; 64-bit ARM:
+/// i8mm), the portable build otherwise.
+pub fn use_fast_build() -> bool {
     #[cfg(target_arch = "x86_64")]
     {
         std::arch::is_x86_feature_detected!("avx2")
     }
-    #[cfg(not(target_arch = "x86_64"))]
+    #[cfg(target_arch = "aarch64")]
+    {
+        std::arch::is_aarch64_feature_detected!("i8mm")
+    }
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
     {
         false
     }
 }
 
-/// The helper to start from the folder Pdfrp is installed in: the AVX2 build on a processor with
-/// AVX2, else (or when only it is there) the portable build. `None` when neither is there.
-pub fn helper_exe(dir: &Path, avx2: bool) -> Option<PathBuf> {
-    let builds: &[[&str; 2]] = if avx2 { &[AVX2_DIR, PORTABLE_DIR] } else { &[PORTABLE_DIR] };
-    builds.iter().map(|[a, b]| dir.join(a).join(b).join(EXE)).find(|p| p.is_file())
+/// The helper to start from the folder Pdfrp's program is in: the fast build ([`FAST_DIR`]) on a
+/// processor that runs it, else (or when only it is there) the portable build. Looked for beside
+/// the program, then (Linux packages) under [`LINUX_LIB_DIR`]. `None` when neither is there.
+pub fn helper_exe(dir: &Path, fast: bool) -> Option<PathBuf> {
+    let builds: &[[&str; 2]] = if fast { &[FAST_DIR, PORTABLE_DIR] } else { &[PORTABLE_DIR] };
+    let lib = LINUX_LIB_DIR.iter().fold(dir.to_path_buf(), |path, part| path.join(part));
+    [dir.to_path_buf(), lib].iter().flat_map(|base| builds.iter().map(move |[a, b]| base.join(a).join(b).join(EXE))).find(|p| p.is_file())
 }
 
 /// Why the helper gave no translation.

@@ -64,11 +64,32 @@ not published: what the attributes mean was read from UDF files, and `UdfInfo::n
 what was assumed or left out. The e-signature (`sign.sgn`) is never checked and never carried
 into the PDF; `udf_signed` tells whether there is one, the PDF's Subject says it stayed behind,
 and nothing is drawn on the pages about it. `UDF_SIGNED_NOTE` and `UDF_NOTE` are what the app
-says of a signed and an unsigned file (the Turkish is a legal review's wording, 26.11.2026).
+says of a signed and an unsigned file (the Turkish is reviewed wording, 26.11.2026).
 Pdfrp is not affiliated with the Turkish Ministry of Justice or UYAP.
 
-`IMAGE_EXTENSIONS`, `TEXT_EXTENSIONS`, `OFFICE_EXTENSIONS` and `UDF_EXTENSIONS` are what the
-app's file pickers offer, so detection and pickers agree.
+Turkish e-documents (Pdfrp 2.0.0, `einvoice/`): an `.xml` file whose root is a UBL `Invoice`,
+`DespatchAdvice`, `ReceiptAdvice` or `ApplicationResponse` (`is_einvoice`) becomes a PDF with
+`einvoice_to_pdf(name, bytes)`. It is drawn with the XSLT it carries (`cac:AdditionalDocumentReference`
+▸ `cbc:EmbeddedDocumentBinaryObject`, base64; at most 16 MB) by migez-xslt, which reads nothing
+but the document and the stylesheet; without one, or when its own fails (the notes say why), with
+Pdfrp's own layout (`einvoice/fallback.xslt`, written for Pdfrp from the UBL element names). The
+page the stylesheet makes (`einvoice_html`) is cleaned: scripts, frames, plug-ins, `link`, `base`
+and `meta` elements go, so do `on…` handlers and every URL that isn't `data:` or `#…`, and it
+starts with a Content Security Policy that allows only inline styles and `data:` images
+(`EINVOICE_CSP`). The QR code e-invoice stylesheets draw with JavaScript (its text in the element
+`id="qrvalue"`, the convention of the sample stylesheets) is drawn here with qrcodegen at level M,
+as a PNG in `id="qrcode"`. Without that element, or with it empty (Pdfrp's own layout has none), no
+QR code is drawn.
+The page is printed by an installed Edge, Chrome or Chromium (`einvoice_browser`: `MIGEZ_BROWSER`,
+the install folders, then the `PATH`; Edge first), run headless like the LibreOffice sidecar: a
+private folder, a fresh profile whose preferences block JavaScript, every request sent to a closed
+proxy port and every host name unresolvable, stopped after 90 s or 256 MB. Without a browser the
+error says which ones would do (`NO_BROWSER`). The XML signature is not checked and is not in the
+PDF (`EINVOICE_NOTE`). Files larger than 64 MB are refused. GİB's own stylesheets for documents
+without one are not used: their licence is not established.
+
+`IMAGE_EXTENSIONS`, `TEXT_EXTENSIONS`, `OFFICE_EXTENSIONS`, `UDF_EXTENSIONS` and
+`EINVOICE_EXTENSIONS` are what the app's file pickers offer, so detection and pickers agree.
 
 Image export and Save Image As apply each lossless image's Decode pair before converting its color components.
 JBIG2 images and masks are decoded through `migez_cos::ImageBudget` (`migez_filters::decode_jbig2_within`), behind

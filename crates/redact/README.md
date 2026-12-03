@@ -194,15 +194,28 @@ name maps such as resource dictionaries. Content is read strictly: a page whose 
 read in full is refused, not cleaned in part. Both make the next save a full rewrite.
 
 `patterns` finds phone numbers, e-mail addresses, credit card numbers (Luhn-checked), US Social
-Security numbers and dates for Search & Redact.
+Security numbers, dates and IBANs (mod 97) for Search & Redact.
 A phone label such as `Tel.` or `Fax:` also enables Italian international geographic numbers with a slash, such as `Tel. +39 0426/123456` or `Fax: +390426/123456` (#3205 follow-up).
 The country code and national number are matched together, with the significant initial `0` and 6 to 11 national digits described in the [AGCOM numbering plan published by ITU](https://www.itu.int/dms_pub/itu-t/oth/02/02/t020200006b0001pdfe.pdf).
 This narrow case accepts at most one space after `+39` and one slash immediately after the area code; international slash numbers without a phone label, or with country codes other than +39, remain unsupported.
-Patterns are heuristic: dates, protocol identifiers and longer number runs are retained, and users still need to review the marks before applying them.
+Patterns are heuristic: dates, protocol identifiers and longer number runs are retained, and users still need to review the whole document, not only the marks, before applying them.
+
+Patterns come in sets (`PatternSet`): General (the patterns above) and Turkey, for numbers common
+in Turkish documents. Turkey has T.C. identity numbers (eleven digits, the first not 0,
+both check digits verified), tax identification numbers (VKN: ten digits, the VKN check digit),
+Turkish IBANs (TR and 24 digits, compact or in groups of four, mod 97), Turkish phone numbers (ten
+national digits, mobile 5xx or fixed line 2xx–4xx, after +90, 0090, a trunk 0 or nothing; spaces,
+hyphens, dots or the area code in parentheses; unseparated without a prefix only after a label
+such as `Tel` or `Cep`), vehicle plates (province 01–81, then one letter and four or five digits,
+two letters and three or four, or three letters and two or three; other plate formats are not
+matched) and e-mail addresses. A number whose check digits fail is never marked. `find_any` runs
+a whole set, joining overlapping matches.
+The page text joins lines with a space, so a phone number may run into the next line's number:
+the Turkish matcher takes the longest phone number the run starts with, cut at a space only.
 
 `codes` holds the redaction code sets (U.S. FOIA and U.S. Privacy Act exemptions):
 `CodeSet::from_id("foia")?.overlay(&["(b)(6)"])` gives the overlay text for the picked codes.
 Custom code sets aren't supported yet.
 
-Not yet: pattern locales, struct-tree/alt-text cleanup, re-encoding of DCT images (they are removed
-instead).
+Not yet: pattern sets for countries other than Turkey, struct-tree/alt-text cleanup, re-encoding
+of DCT images (they are removed instead).

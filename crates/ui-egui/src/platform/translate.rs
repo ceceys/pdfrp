@@ -7,7 +7,7 @@
 //! - The source language is the user's choice (Pdfrp detects none) and is remembered, as is the
 //!   target. With a remembered source the translation starts at once.
 //! - A language pair needs one module (one of them English) or two, through English. A module that
-//!   isn't installed asks first ([`Dialog::TranslateDownload`], the legal review's wording, with
+//!   isn't installed asks first ([`Dialog::TranslateDownload`], reviewed wording, with
 //!   the size): nothing is downloaded before Download. Downloads go through `migez_update`'s
 //!   client, with the update check's User-Agent ([`crate::updates::user_agent`]).
 //! - The helper (`pdfrp-ceviri`) starts on the first translation and stays open; Pdfrp stops it
@@ -35,7 +35,7 @@ use crate::{Dialog, MigezApp, RightPanel, widgets};
 /// The most characters translated at once (the helper's limit).
 pub const MAX_TEXT: usize = 100_000;
 
-/// The legal review's wordings (27.11.2026), English as the code writes them; the Turkish is in
+/// The reviewed wordings (27.11.2026), English as the code writes them; the Turkish is in
 /// the catalog. Wherever Mozilla is named, [`NOT_AFFILIATED`](wording::NOT_AFFILIATED) is said as
 /// prominently (Mozilla's trademark policy).
 pub mod wording {
@@ -83,8 +83,10 @@ pub enum TranslateSetup {
 
 impl TranslateSetup {
     /// The desktop app's: the helper builds under the running program's folder (the installer
-    /// puts them in `ceviri\avx2\` and `ceviri\portable\`), the modules in
-    /// `%LOCALAPPDATA%\Pdfrp\models`, or in a portable copy's own data folder.
+    /// puts them in `ceviri\avx2\` and `ceviri\portable\`; 2.0.0, the Linux packages under
+    /// `lib/pdfrp/`, `migez_translate::helper::helper_exe`), the modules in
+    /// `%LOCALAPPDATA%\Pdfrp\models` (macOS: `~/Library/Application Support/Pdfrp/models`, Linux:
+    /// `~/.local/share/Pdfrp/models`), or in a portable copy's own data folder.
     pub fn desktop() -> TranslateSetup {
         let dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
         let root = crate::portable::data_dir().map(|d| d.join("models")).or_else(migez_translate::store::default_root);
@@ -105,7 +107,7 @@ impl TranslateSetup {
     fn helper_exe(&self) -> Option<PathBuf> {
         match self {
             TranslateSetup::Off => None,
-            TranslateSetup::Installed { dir, .. } => migez_translate::helper::helper_exe(dir, migez_translate::helper::use_avx2()),
+            TranslateSetup::Installed { dir, .. } => migez_translate::helper::helper_exe(dir, migez_translate::helper::use_fast_build()),
             TranslateSetup::Fake { exe, .. } => exe.clone(),
         }
     }
@@ -740,7 +742,7 @@ pub(crate) fn question(confirm: &Confirm) -> Option<(&'static str, String)> {
     })
 }
 
-/// `Dialog::TranslateDownload` content: the legal review's question ([`question`]), and under it
+/// `Dialog::TranslateDownload` content: the reviewed question ([`question`]), and under it
 /// that Pdfrp isn't associated with Mozilla, as prominent as the question. Returns the answer
 /// when one is given: `true` for Download.
 pub(crate) fn download_dialog(ui: &mut egui::Ui, app: &MigezApp) -> Option<bool> {

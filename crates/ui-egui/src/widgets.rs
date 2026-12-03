@@ -841,7 +841,8 @@ mod tests {
             assert_eq!(image.pixels.first().map(|p| p.a()), Some(0), "a transparent ground");
             let trimmed = trim(&image);
             let [w, h] = trimmed.size;
-            assert!(w < 800 && h < 200 && w > 4 * h, "the marks, wide: {:?}", trimmed.size);
+            // "Pdfrp" trims to about 3.3 : 1 (428 × 130); the old, longer name was wider than 4 : 1.
+            assert!(w < 800 && h < 200 && w > 3 * h, "the marks, wide: {:?}", trimmed.size);
             // The marks touch every edge of the box they are cut to.
             let row = |y: usize| (0..w).any(|x| trimmed.pixels[y * w + x].a() > 0);
             let column = |x: usize| (0..h).any(|y| trimmed.pixels[y * w + x].a() > 0);

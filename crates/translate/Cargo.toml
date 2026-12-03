@@ -11,7 +11,7 @@ workspace = true
 
 [dependencies]
 # Downloads go through the update check's client (`migez_update::github_transport`): the same
-# User-Agent, the same allowed hosts (legal review, 26.11.2026, condition b).
+# User-Agent, the same allowed hosts (review of 26.11.2026, condition b).
 migez-update = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

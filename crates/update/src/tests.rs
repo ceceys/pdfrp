@@ -38,6 +38,12 @@ const API: &str = "https://api.github.com/repos/ceceys/pdfrp/releases/latest";
 const EXE_URL: &str = "https://github.com/ceceys/pdfrp/releases/download/v1.2.0/Pdfrp.Kurulum.1.2.0.exe";
 const SUMS_URL: &str = "https://github.com/ceceys/pdfrp/releases/download/v1.2.0/SHA256SUMS.txt";
 
+/// The tests read releases as the Windows copy does (its installer), on every system, so the
+/// fixtures hold the same files everywhere; the other packages have tests of their own below.
+fn check(transport: &dyn Transport, url: &str, current: &Version) -> Result<Outcome, CheckError> {
+    check_for(transport, url, current, Some(Package::WindowsInstaller))
+}
+
 /// GitHub's answer for a release `tag` with these (name, url, size) assets.
 fn release_json(tag: &str, assets: &[(&str, &str, u64)]) -> Vec<u8> {
     let assets: Vec<serde_json::Value> =
@@ -183,7 +189,6 @@ fn on_github_com_only_this_repositorys_release_downloads_are_allowed() {
 
 /// The same rule for a redirect, on the address as the HTTP client parsed it: GitHub's own
 /// redirect to its file hosts goes through; a redirect elsewhere on github.com doesn't.
-#[cfg(windows)]
 #[test]
 fn redirects_stay_under_the_release_downloads_or_on_the_file_hosts() {
     let at = |url: &str| crate::https::url_allowed(&reqwest::Url::parse(url).unwrap());
@@ -539,7 +544,6 @@ fn a_checked_file_held_open_still_starts() {
 /// looked at before the README's "only the program's name and version" can go stale. Over HTTPS
 /// to GitHub the same headers go inside TLS (with HTTP/2, `Host` is the `:authority` field).
 /// `cargo test -p migez-update -- --nocapture the_request_carries` prints the request.
-#[cfg(windows)]
 #[test]
 fn the_request_carries_only_the_user_agent_besides_standard_headers() {
     use std::io::{BufRead, BufReader};
@@ -600,7 +604,8 @@ fn from_the_environment() {
     };
     let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
     let (transport, url) = source.open(&user_agent(env!("CARGO_PKG_VERSION"))).unwrap();
-    match check(transport.as_ref(), &url, &current) {
+    // This copy's own package, as the app asks.
+    match crate::check(transport.as_ref(), &url, &current) {
         Ok(Outcome::Newer(release)) => {
             println!("NEWER {} ({})", release.version, release.installer.name);
             match download(transport.as_ref(), &release, &std::env::temp_dir(), &AtomicU64::new(0)) {
@@ -618,4 +623,172 @@ fn from_the_environment() {
         }
         other => println!("CHECK: {other:?}"),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 2.0.0: the macOS and Linux packages.
+
+const ALL_PACKAGES: [Package; 6] = [
+    Package::WindowsInstaller,
+    Package::MacDiskImage(Arch::Aarch64),
+    Package::MacDiskImage(Arch::X86_64),
+    Package::AppImage(Arch::X86_64),
+    Package::Deb(Arch::X86_64),
+    Package::Deb(Arch::Aarch64),
+];
+
+/// The release's file names (`.github/workflows/release.yml` writes the same), and each read back
+/// as its package and version; nothing else reads as one.
+#[test]
+fn every_package_names_its_file_and_reads_it_back() {
+    let version = v("1.3.0");
+    let names: Vec<String> = ALL_PACKAGES.iter().map(|p| p.file_name(&version)).collect();
+    assert_eq!(
+        names,
+        [
+            "Pdfrp Kurulum 1.3.0.exe",
+            "Pdfrp-1.3.0-macos-aarch64.dmg",
+            "Pdfrp-1.3.0-macos-x86_64.dmg",
+            "Pdfrp-1.3.0-x86_64.AppImage",
+            "pdfrp_1.3.0_amd64.deb",
+            "pdfrp_1.3.0_arm64.deb",
+        ]
+    );
+    assert_eq!(installer_name(&version), names[0]);
+    for package in ALL_PACKAGES {
+        for version in [v("1.3.0"), v("2.10.1"), v("1.4.0-rc.1")] {
+            assert_eq!(Package::parse(&package.file_name(&version)), Some((package, version.clone())), "{package:?} {version}");
+        }
+    }
+    for not in [
+        "Pdfrp Kurulum yeni.exe",
+        "Pdfrp Kurulum v1.3.0.exe",
+        "Pdfrp Kurulum 1.3.0+build.exe",
+        "pdfrp kurulum 1.3.0.exe",
+        "Pdfrp-1.3.0-macos-universal.dmg",
+        "Pdfrp-1.3.0-macos-.dmg",
+        "Pdfrp-1.3.0-amd64.AppImage",
+        "Pdfrp-1.3.0.AppImage",
+        "Pdfrp-1.3.0-x86_64.appimage",
+        "pdfrp_1.3.0_x86_64.deb",
+        "pdfrp-1.3.0_amd64.deb",
+        "pdfrp_1.3.0_amd64.rpm",
+        "migez-1.3.0-linux-x86_64.AppImage",
+        "SHA256SUMS.txt",
+        "",
+    ] {
+        assert_eq!(Package::parse(not), None, "{not:?}");
+    }
+}
+
+/// Windows updates with the installer, macOS with the disk image for its processor, Linux with
+/// the AppImage when it runs from one and with the Debian package otherwise.
+#[test]
+fn each_system_updates_with_its_own_package() {
+    assert_eq!(Package::for_system("windows", Arch::X86_64, false), Some(Package::WindowsInstaller));
+    assert_eq!(Package::for_system("macos", Arch::Aarch64, false), Some(Package::MacDiskImage(Arch::Aarch64)));
+    assert_eq!(Package::for_system("macos", Arch::X86_64, false), Some(Package::MacDiskImage(Arch::X86_64)));
+    assert_eq!(Package::for_system("linux", Arch::X86_64, true), Some(Package::AppImage(Arch::X86_64)));
+    assert_eq!(Package::for_system("linux", Arch::X86_64, false), Some(Package::Deb(Arch::X86_64)));
+    assert_eq!(Package::for_system("freebsd", Arch::X86_64, false), None);
+    if cfg!(all(windows, target_arch = "x86_64")) {
+        assert_eq!(Package::this_copy(), Some(Package::WindowsInstaller));
+    }
+}
+
+/// A release with every package: each system finds its own file, and SHA256SUMS.txt.
+#[test]
+fn a_newer_release_offers_each_system_its_own_package() {
+    let base = "https://github.com/ceceys/pdfrp/releases/download/v1.3.0/";
+    let version = v("1.3.0");
+    let mut assets: Vec<(String, String)> =
+        ALL_PACKAGES.iter().map(|p| p.file_name(&version).replace(' ', ".")).map(|name| (name.clone(), format!("{base}{name}"))).collect();
+    assets.push(("SHA256SUMS.txt".into(), format!("{base}SHA256SUMS.txt")));
+    let listed: Vec<(&str, &str, u64)> = assets.iter().map(|(name, url)| (name.as_str(), url.as_str(), 10)).collect();
+    let fake = Fake::new().with(API, Ok(release_json("v1.3.0", &listed)));
+    for package in ALL_PACKAGES {
+        let Ok(Outcome::Newer(release)) = check_for(&fake, API, &v("1.2.0"), Some(package)) else { panic!("{package:?}") };
+        assert_eq!(release.package, package);
+        assert!(same_name(&release.installer.name, &package.file_name(&version)), "{package:?}: {}", release.installer.name);
+        assert_eq!(release.sums.url, format!("{base}SHA256SUMS.txt"));
+    }
+    // A release made before 2.0.0 has only the Windows installer: elsewhere it isn't offered.
+    let windows_only =
+        Fake::new().with(API, Ok(release_json("v1.3.0", &[("Pdfrp.Kurulum.1.3.0.exe", EXE_URL, 10), ("SHA256SUMS.txt", SUMS_URL, 10)])));
+    let found = check_for(&windows_only, API, &v("1.2.0"), Some(Package::AppImage(Arch::X86_64)));
+    assert!(matches!(found, Err(CheckError::Invalid(e)) if e.contains("Pdfrp-1.3.0-x86_64.AppImage")));
+    // On a system no package is built for, a newer release is unusable; an older one is still up to date.
+    assert!(matches!(check_for(&fake, API, &v("1.2.0"), None), Err(CheckError::Invalid(_))));
+    assert_eq!(check_for(&fake, API, &v("1.3.0"), None), Ok(Outcome::UpToDate(version)));
+}
+
+/// The language modules' release (`models-v3.0`) is never made the latest release
+/// (`kurulum/ceviri-modelleri.ps1`, `--latest=false`); were it, the check says the answer is
+/// unusable rather than offering it.
+#[test]
+fn the_language_modules_release_is_never_an_update() {
+    let fake = Fake::new()
+        .with(API, Ok(release_json("models-v3.0", &[("tr-en.zst", "https://github.com/ceceys/pdfrp/releases/download/models-v3.0/tr-en.zst", 10)])));
+    for package in ALL_PACKAGES {
+        assert!(matches!(check_for(&fake, API, &v("1.2.0"), Some(package)), Err(CheckError::Invalid(e)) if e.contains("models-v3.0")));
+    }
+}
+
+/// A checked AppImage takes the place of the old one in one step, executable, with nothing
+/// left beside it; the download it came from is untouched.
+#[test]
+fn a_checked_appimage_takes_the_place_of_the_old_one() {
+    let image: &[u8] = b"\x7fELF pretend AppImage 1.3.0";
+    let name = "Pdfrp-1.3.0-x86_64.AppImage";
+    let url = format!("https://github.com/ceceys/pdfrp/releases/download/v1.3.0/{name}");
+    let sums_url = "https://github.com/ceceys/pdfrp/releases/download/v1.3.0/SHA256SUMS.txt";
+    let json = release_json("v1.3.0", &[(name, &url, image.len() as u64), ("SHA256SUMS.txt", sums_url, 1)]);
+    let fake = Fake::new().with(API, Ok(json)).with(&url, Ok(image.to_vec())).with(sums_url, Ok(sums_for(image, name)));
+    let Ok(Outcome::Newer(mut release)) = check_for(&fake, API, &v("1.2.0"), Some(Package::AppImage(Arch::X86_64))) else { panic!("1.3.0") };
+    release.sums.size = 0;
+    let parent = temp_dir("appimage");
+    let verified = download(&fake, &release, &parent, &AtomicU64::new(0)).unwrap();
+    assert_eq!(verified.package, Package::AppImage(Arch::X86_64));
+    assert_eq!(verified.path.file_name().unwrap(), name);
+    let home = parent.join("Uygulamalar");
+    std::fs::create_dir_all(&home).unwrap();
+    let target = home.join("Pdfrp-1.2.0-x86_64.AppImage");
+    std::fs::write(&target, b"old").unwrap();
+    verified.replace(&target).unwrap();
+    assert_eq!(std::fs::read(&target).unwrap(), image);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o755);
+    }
+    let beside: Vec<_> = std::fs::read_dir(&home).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(beside.len(), 1, "no .part left: {beside:?}");
+    assert_eq!(std::fs::read(&verified.path).unwrap(), image, "the download is untouched");
+    // A folder that doesn't exist: the error is returned, nothing is written.
+    assert!(verified.replace(&parent.join("yok").join("Pdfrp.AppImage")).is_err());
+    let path = verified.path.clone();
+    drop(verified);
+    std::fs::remove_file(&path).unwrap();
+    let _ = std::fs::remove_dir_all(&parent);
+}
+
+/// The clean-up at start knows every package's file, not only the Windows installer's.
+#[test]
+fn old_downloads_of_every_package_are_cleaned_up() {
+    let parent = temp_dir("clean-packages");
+    for (i, package) in ALL_PACKAGES.iter().enumerate() {
+        let dir = parent.join(format!("pdfrp-guncelleme-7-0a1b2c3d-{i}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(package.file_name(&v("1.3.0"))), b"x").unwrap();
+    }
+    let mut removed = 0;
+    for _ in 0..50 {
+        removed += clean_old_downloads(&parent, std::time::Duration::ZERO);
+        if removed >= ALL_PACKAGES.len() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    assert_eq!(removed, ALL_PACKAGES.len());
+    let _ = std::fs::remove_dir_all(&parent);
 }

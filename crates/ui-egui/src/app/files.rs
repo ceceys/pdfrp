@@ -276,6 +276,38 @@ impl MigezApp {
                 }
                 Err(error) => self.notify_fmt("Couldn't open {name}: {e}", &[("name", &pending.name), ("e", &error)]),
             },
+            // Pdfrp 2.0.0: an e-invoice becomes a new PDF; its tab says so, and what the PDF is not.
+            open_worker::ResultKind::ConvertedEInvoice(created) => {
+                let own = created.as_ref().map_or(true, |(_, own)| *own);
+                match self.open_converted_pdf(&pending.name, created.map(|(pdf, _)| pdf)) {
+                    Ok(()) => {
+                        if let Some(view) = self.views.last_mut() {
+                            view.converted_note = Some(crate::create_ui::einvoice_note(&pending.name, own));
+                        }
+                        self.remember_converted_from(pending.path.as_deref());
+                        if let Some(command) = pending.then {
+                            self.execute(command);
+                        }
+                    }
+                    Err(error) => self.notify_fmt("Couldn't open {name}: {e}", &[("name", &pending.name), ("e", &error)]),
+                }
+            }
+            // Pdfrp 2.0.0: a drawing becomes a new PDF; its tab says so, and what was left out.
+            open_worker::ResultKind::ConvertedCad(created) => {
+                let note = created.as_ref().ok().map(|(_, info)| crate::create_ui::cad_note(&pending.name, info));
+                match self.open_converted_pdf(&pending.name, created.map(|(pdf, _)| pdf)) {
+                    Ok(()) => {
+                        if let Some(view) = self.views.last_mut() {
+                            view.converted_note = note;
+                        }
+                        self.remember_converted_from(pending.path.as_deref());
+                        if let Some(command) = pending.then {
+                            self.execute(command);
+                        }
+                    }
+                    Err(error) => self.notify_fmt("Couldn't open {name}: {e}", &[("name", &pending.name), ("e", &error)]),
+                }
+            }
             open_worker::ResultKind::Prepared { bytes, result } => match *result {
                 Ok(prepared) => match self.finish_open(&pending.name, pending.path.clone(), bytes.len(), prepared, pending.activate) {
                     Ok(id) => {
@@ -1052,9 +1084,15 @@ impl MigezApp {
         let mut filters = vec![("PDF".to_string(), vec!["pdf"]), (tl!("Images").to_string(), migez_engine::IMAGE_EXTENSIONS.to_vec())];
         #[cfg(not(target_arch = "wasm32"))]
         filters.push((tl!("Office documents").to_string(), migez_engine::OFFICE_EXTENSIONS.to_vec()));
-        // Pdfrp: UDF files open as new PDFs, converted here. Named as the legal review put it:
+        // Pdfrp: UDF files open as new PDFs, converted here. Named as the review put it:
         // the files the UYAP Document Editor uses, nothing more (no "UYAP compatible").
         filters.push((tl!("UDF files used by the UYAP Document Editor").to_string(), migez_engine::UDF_EXTENSIONS.to_vec()));
+        // Pdfrp 2.0.0: UBL-TR e-invoices and e-despatch advices open as new PDFs.
+        #[cfg(not(target_arch = "wasm32"))]
+        filters.push((tl!("e-Invoices and e-despatch advices (XML)").to_string(), migez_engine::EINVOICE_EXTENSIONS.to_vec()));
+        // Pdfrp 2.0.0: DWG and DXF drawings open as new PDFs.
+        #[cfg(not(target_arch = "wasm32"))]
+        filters.push((tl!("Drawings (DWG, DXF)").to_string(), migez_engine::CAD_EXTENSIONS.to_vec()));
         filters.push((tl!("Text").to_string(), migez_engine::TEXT_EXTENSIONS.to_vec()));
         #[cfg(not(any(target_arch = "wasm32", target_os = "macos")))]
         filters.push((tl!("All files").to_string(), vec!["*"]));

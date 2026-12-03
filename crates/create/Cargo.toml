@@ -28,6 +28,15 @@ encoding_rs = "0.8"
 roxmltree = "0.21"
 base64 = "0.23"
 flate2 = { workspace = true }
+# UBL-TR e-invoices (src/einvoice): the XSLT they carry runs in migez-xslt, which reads nothing
+# outside the document and the stylesheet. qrcodegen (MIT, no dependencies; 1.8.0, Project
+# Nayuki) draws the QR code the stylesheets would draw with JavaScript.
+migez-xslt = { workspace = true }
+qrcodegen = "1.8"
+
+[features]
+# Made-up e-invoices (src/einvoice/samples.rs) for the engine's tests.
+test-samples = []
 
 [target.'cfg(unix)'.dependencies]
 # Already in the graph (migez-platform, ui-egui); stops a timed-out LibreOffice's whole process

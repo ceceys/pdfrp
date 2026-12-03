@@ -26,6 +26,10 @@ base64 = "0.23"
 [dev-dependencies]
 # Decodes `render` output in tests/it/owner_password.rs; already a dependency of the engine.
 png = "0.18"
+# Pdfrp 2.0.0: made-up e-invoices for tests/it/convert.rs.
+migez-create = { workspace = true, features = ["test-samples"] }
+# Pdfrp 2.0.0: made-up drawings for tests/it/convert.rs.
+migez-dwg = { workspace = true, features = ["test-samples"] }
 
 [target.'cfg(unix)'.dependencies]
 # `geteuid` for `ui`'s control-file owner check: safe, so no `unsafe` libc call here.

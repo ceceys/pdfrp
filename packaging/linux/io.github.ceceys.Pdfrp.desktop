@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Name=Pdfrp
+GenericName=PDF Editor
+GenericName[tr]=PDF Düzenleyici
+Comment=Read, organize, combine, split and secure PDFs
+Comment[tr]=PDF okuyun, düzenleyin, birleştirin, bölün ve koruyun
+Exec=migez-pdf %U
+TryExec=migez-pdf
+Icon=io.github.ceceys.Pdfrp
+Terminal=false
+StartupNotify=true
+StartupWMClass=io.github.ceceys.Pdfrp
+Categories=Office;Viewer;
+Keywords=pdf;viewer;editor;annotate;sign;forms;merge;split;udf;uyap;invoice;dwg;dxf;drawing;
+Keywords[tr]=pdf;görüntüleyici;düzenleyici;imza;form;birleştir;böl;udf;uyap;e-fatura;fatura;dwg;dxf;çizim;
+MimeType=application/pdf;application/x-uyap-udf;application/x-ubl-invoice+xml;image/vnd.dwg;image/vnd.dxf;

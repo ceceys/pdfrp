@@ -24,6 +24,8 @@ mod files;
 mod save;
 mod view;
 
+pub(crate) use files::write_new_at;
+
 #[derive(Default)]
 pub struct Session {
     pub(crate) docs: Vec<Document>,
@@ -51,4 +53,6 @@ pub struct Session {
     /// What the XFA scripts' time limits are multiplied by (`None`: 1); see
     /// [`Session::with_xfa_time_scale`].
     pub(crate) xfa_time_scale: Option<u32>,
+    /// Pdfrp 2.0.0: how DWG and DXF drawings are converted (Preferences ▸ Drawings).
+    pub(crate) cad: crate::CadSettings,
 }

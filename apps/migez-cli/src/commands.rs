@@ -318,16 +318,32 @@ pub(crate) fn combine(args: &[String]) -> Result<(), CliError> {
 }
 
 /// Pdfrp: `convert <file> --out out.pdf`: an image, a .txt file, a UDF file (of the UYAP Document
-/// Editor) or (through LibreOffice) an Office document as a new PDF, as File ▸ Open converts it.
-/// For a UDF file, standard error says first what the PDF is not (the app's warning: its
-/// e-signature is not checked or carried over), then what the conversion assumed or left out.
+/// Editor), a UBL-TR e-invoice XML file (printed by an installed Edge, Chrome or Chromium), a DWG
+/// or DXF drawing (2.0.0) or (through LibreOffice) an Office document as a new PDF, as File ▸ Open
+/// converts it. For a UDF, e-invoice or drawing file, standard error says first what the PDF is
+/// (not) (the app's note), then what the conversion assumed, left out or took out; for an
+/// e-invoice or a drawing only once the PDF is written, so a failed conversion says only why it
+/// failed. A folder of files converts with `batch`.
 pub(crate) fn convert(args: &[String]) -> Result<(), CliError> {
     validate_options("convert", args, CONVERT_OPTIONS)?;
     let path = *positional(args, CONVERT_OPTIONS).first().ok_or("convert: missing file")?;
     let out = flag(args, "--out").ok_or("convert: missing --out")?;
     let name = Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string());
+    let mut session = migez_engine::Session::new();
+    // Pdfrp 2.0.0: how a drawing is converted (the app's Preferences ▸ Drawings).
+    let mut cad = session.cad_settings();
+    if let Some(colors) = flag(args, "--cad-colors") {
+        cad = cad.with_colors_name(colors).ok_or("convert: bad --cad-colors: expected color or monochrome")?;
+    }
+    if let Some(letters) = flag(args, "--cad-letters") {
+        cad.turkish_letters = match letters {
+            "turkish" => true,
+            "as-written" => false,
+            _ => return Err("convert: bad --cad-letters: expected turkish or as-written".into()),
+        };
+    }
+    session.set_cad_settings(cad);
     let bytes = read(path)?;
-    let session = migez_engine::Session::new();
     if migez_engine::source_kind(&name, &bytes) == Some(migez_engine::SourceKind::Udf) {
         let caution = if migez_engine::udf_signed(&bytes) { migez_engine::UDF_SIGNED_NOTE } else { migez_engine::UDF_NOTE };
         let _ = writeln!(std::io::stderr(), "{name}: {caution}");
@@ -338,6 +354,38 @@ pub(crate) fn convert(args: &[String]) -> Result<(), CliError> {
         }
         let _ = writeln!(err, "{name}: {} page(s)", info.pages);
         return write_pdf(Path::new(out), &pdf);
+    }
+    // Pdfrp 2.0.0: a UBL-TR e-invoice, e-despatch advice or response. What the PDF is not is said
+    // once there is a PDF: after the conversion and the write have succeeded, never before a failure.
+    if migez_engine::source_kind(&name, &bytes) == Some(migez_engine::SourceKind::EInvoice) {
+        let (pdf, info) = session.create_from_einvoice(&name, &bytes).map_err(|e| e.to_string())?;
+        write_pdf(Path::new(out), &pdf)?;
+        let mut err = std::io::stderr().lock();
+        let _ = writeln!(err, "{name}: {}", migez_engine::EINVOICE_NOTE);
+        if !info.own_stylesheet {
+            let _ = writeln!(err, "{name}: {}", migez_engine::EINVOICE_FALLBACK_NOTE);
+        }
+        for note in &info.notes {
+            let _ = writeln!(err, "{name}: {note}");
+        }
+        return Ok(());
+    }
+    // Pdfrp 2.0.0: a DWG or DXF drawing: what the PDF is, then what the conversion assumed or left
+    // out, and the pages; like an e-invoice, once the PDF is written.
+    if migez_engine::source_kind(&name, &bytes) == Some(migez_engine::SourceKind::Cad) {
+        let (pdf, info) = session.create_from_cad(&name, &bytes).map_err(|e| e.to_string())?;
+        write_pdf(Path::new(out), &pdf)?;
+        let mut err = std::io::stderr().lock();
+        let _ = writeln!(err, "{name}: {}", migez_engine::CAD_NOTE);
+        let _ = writeln!(err, "{name}: {}, {} layer(s)", info.format, info.layers);
+        for note in &info.notes {
+            let _ = writeln!(err, "{name}: {note}");
+        }
+        for page in &info.pages {
+            let scale = if page.fitted { "fitted to the paper" } else { "at its own scale" };
+            let _ = writeln!(err, "{name}: page {}: {} x {} mm, {scale}", page.name, page.width_mm, page.height_mm);
+        }
+        return Ok(());
     }
     let (_, pdf) = session.convert_to_pdf(&name, &bytes).map_err(|e| e.to_string())?;
     write_pdf(Path::new(out), &pdf)

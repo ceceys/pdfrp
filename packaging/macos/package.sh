@@ -1,14 +1,25 @@
 #!/usr/bin/env bash
 # Build, sign and (optionally) notarize the macOS release artifacts:
 #
-#   $DIST/migez-<version>-macos-<arch>.dmg          Pdfrp.app on a drag-to-Applications DMG
-#   $DIST/migez-cli-<version>-macos-<arch>.zip      the headless CLI
+#   $DIST/Pdfrp-<version>-macos-<arch>.dmg         Pdfrp.app on a drag-to-Applications DMG
+#   $DIST/migez-cli-<version>-macos-<arch>.zip     the headless CLI
+#
+# <arch> is aarch64, x86_64 or universal. Pdfrp 2.0.0: the release workflow builds one DMG per
+# processor (aarch64 and x86_64), named as the app's update check looks for them
+# (crates/update/src/package.rs); it doesn't publish the CLI zip.
 #
 # Usage: packaging/macos/package.sh [--arch universal|aarch64|x86_64] [--skip-build]
 #
+# The offline translation helper (pdfrp-ceviri): MIGEZ_CEVIRI_DIR names a folder holding
+# <build>/pdfrp-ceviri, built for this --arch: i8mm (aarch64) or avx2 (x86_64), and portable. They
+# go to Pdfrp.app/Contents/MacOS/ceviri/<build>/, where the app looks (crates/translate/src/helper.rs),
+# and are signed with the app. A universal app gets no helper (a warning).
+#
 # Signing (env):
-#   MACOS_SIGN_IDENTITY   codesign identity (name or SHA-1). Default "-" = ad-hoc (local testing;
-#                         Gatekeeper will reject the result on other Macs). In CI, import-cert.sh sets it.
+#   MACOS_SIGN_IDENTITY   codesign identity (name or SHA-1). Default "-" = ad-hoc: the app runs on
+#                         Apple silicon (which requires a signature) but Gatekeeper asks before the
+#                         first start (docs/mac-linux-kurulum.md). In CI, import-cert.sh sets it when
+#                         the APPLE_CERTIFICATE secret exists.
 #   MACOS_KEYCHAIN        keychain holding the identity (optional)
 # Notarization (env; all three needed, and a real identity):
 #   APPLE_ID, APPLE_PASSWORD (app-specific password), APPLE_TEAM_ID
@@ -23,25 +34,32 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --arch) ARCH="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
-    -h | --help) sed -n '2,16p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 case "$ARCH" in
-  universal) TARGETS=(aarch64-apple-darwin x86_64-apple-darwin) ;;
-  aarch64) TARGETS=(aarch64-apple-darwin) ;;
-  x86_64) TARGETS=(x86_64-apple-darwin) ;;
+  universal) TARGETS=(aarch64-apple-darwin x86_64-apple-darwin); FAST_BUILD= ;;
+  aarch64) TARGETS=(aarch64-apple-darwin); FAST_BUILD=i8mm ;;
+  x86_64) TARGETS=(x86_64-apple-darwin); FAST_BUILD=avx2 ;;
   *) echo "unknown --arch $ARCH" >&2; exit 2 ;;
 esac
 
-# Keep in sync with LSMinimumSystemVersion in Info.plist.in.
+# Keep in sync with LSMinimumSystemVersion in Info.plist.in. The translation helper's C++ kernel
+# needs 10.15 or later (std::aligned_alloc), which 11.0 covers on Intel Macs too.
 export MACOSX_DEPLOYMENT_TARGET=11.0
 IDENTITY="${MACOS_SIGN_IDENTITY:--}"
 SHORT_VERSION="${VERSION%%-*}"
+LABEL_SUFFIX="${MIGEZ_BUILD_LABEL:+-$MIGEZ_BUILD_LABEL}"
 WORK="$CARGO_TARGET_DIR/macos-package"
 APP="$WORK/Pdfrp.app"
-DMG="$DIST/migez-$VERSION-macos-$ARCH.dmg"
-CLI_ZIP="$DIST/migez-cli-$VERSION-macos-$ARCH.zip"
+DMG="$DIST/Pdfrp-$VERSION$LABEL_SUFFIX-macos-$ARCH.dmg"
+CLI_ZIP="$DIST/migez-cli-$VERSION$LABEL_SUFFIX-macos-$ARCH.zip"
+# Whether this Mac runs what was built (an Intel build on Apple silicon needs Rosetta 2).
+HOST_ARCH="$(uname -m)"
+[[ "$HOST_ARCH" = arm64 ]] && HOST_ARCH=aarch64
+RUNS_HERE=0
+if [[ "$ARCH" = universal || "$ARCH" = "$HOST_ARCH" ]]; then RUNS_HERE=1; fi
 
 NOTARIZE=0
 if [[ "$IDENTITY" = "-" ]]; then
@@ -112,29 +130,53 @@ notarize() {
   fi
 }
 
+# The app icon (.icns) from the Pdfrp icon's PNG renderings (assets/pdfrp/simge-<size>.png): each
+# point size and its @2x. iconutil comes with macOS.
+make_icns() {
+  local out="$1" set="$WORK/Pdfrp.iconset" size
+  mkdir -p "$set"
+  for size in 16 32 128 256 512; do
+    cp "$ROOT/assets/pdfrp/simge-$size.png" "$set/icon_${size}x${size}.png"
+    cp "$ROOT/assets/pdfrp/simge-$((size * 2)).png" "$set/icon_${size}x${size}@2x.png"
+  done
+  iconutil -c icns -o "$out" "$set"
+}
+
 # ---- Pdfrp.app ----------------------------------------------------------------------------
 echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
 cp "$WORK/bin/migez-pdf" "$APP/Contents/MacOS/Pdfrp"
-# Written by packaging/icons.sh (run it first; the Windows build doesn't need it).
-cp "$ROOT/assets/pdfrp/pdfrp.icns" "$APP/Contents/Resources/Pdfrp.icns"
-# Required embedded-font notices are independent of optional font inputs.
+make_icns "$APP/Contents/Resources/Pdfrp.icns"
+# Required embedded-font notices are independent of optional font inputs; the licences are the
+# same set the Windows installer carries (packaging/env.sh `copy_docs`).
+mkdir -p "$APP/Contents/Resources/Licenses"
+copy_docs "$APP/Contents/Resources/Licenses"
 cp "$ROOT/NOTICE" "$APP/Contents/Resources/NOTICE"
 # The standard About panel (Pdfrp menu > About Pdfrp) shows Credits.rtf under the version.
 cp "$HERE/Credits.rtf" "$APP/Contents/Resources/Credits.rtf"
-copy_font_licences "$APP/Contents/Resources"
 # OCR models: the app finds them at Contents/MacOS/../Resources/models. Before signing, so the
 # bundle's seal covers them.
 stage_models "$APP/Contents/Resources/models"
+# The offline translation helper, beside the program. Not stripped: signed below as it is.
+if [[ "$ARCH" = universal ]]; then
+  warn "macOS universal: no translation helper (build one app per processor for it)"
+else
+  stage_ceviri "$APP/Contents/MacOS/ceviri" "$FAST_BUILD" true
+fi
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHORT_VERSION@/$SHORT_VERSION/g" \
   -e "s/@BUILD_SHA@/${MIGEZ_BUILD_SHA:-unknown}/g" \
   "$HERE/Info.plist.in" >"$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' >"$APP/Contents/PkgInfo"
 
-# Sign inside-out: nested code first, then the bundle itself (no --deep on the final signature).
-# Today the only nested code is the main executable; frameworks/helpers would be signed here too.
+# Sign inside-out: nested code first (the translation helper's builds), then the main
+# executable, then the bundle itself (no --deep on the final signature).
+if [[ -d "$APP/Contents/MacOS/ceviri" ]]; then
+  while IFS= read -r -d '' helper; do
+    sign --options runtime "$helper"
+  done < <(find "$APP/Contents/MacOS/ceviri" -type f -name pdfrp-ceviri -print0)
+fi
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP/Contents/MacOS/Pdfrp"
 sign --options runtime --entitlements "$HERE/entitlements.plist" "$APP"
 codesign --verify --strict --deep --verbose=2 "$APP"
@@ -196,7 +238,7 @@ fi
 
 # ---- CLI ---------------------------------------------------------------------------------------
 echo "==> building $CLI_ZIP"
-CLI_DIR="$WORK/migez-cli-$VERSION-macos-$ARCH"
+CLI_DIR="$WORK/migez-cli-$VERSION$LABEL_SUFFIX-macos-$ARCH"
 mkdir -p "$CLI_DIR"
 cp "$WORK/bin/migez-cli" "$CLI_DIR/"
 copy_docs "$CLI_DIR"
@@ -207,6 +249,10 @@ ditto -c -k --keepParent "$CLI_DIR" "$CLI_ZIP"
 # A bare Mach-O can't carry a stapled ticket; Gatekeeper looks the notarization up online.
 if [[ "$NOTARIZE" = 1 ]]; then notarize "$CLI_ZIP"; fi
 
-"$WORK/bin/migez-cli" --version
+if [[ "$RUNS_HERE" = 1 ]]; then
+  "$WORK/bin/migez-cli" --version
+else
+  echo "skipping --version: a $ARCH build doesn't run on this $HOST_ARCH Mac without Rosetta"
+fi
 echo "==> done"
 ls -lh "$DMG" "$CLI_ZIP"
