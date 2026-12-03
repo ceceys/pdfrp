@@ -313,6 +313,23 @@ impl MigezApp {
                     self.views[i].invalidate_content();
                 }
             }
+            // Pdfrp 2.0.0: `--dialog-side left|right|center`: where dialogs stand (screenshots that
+            // show the page beside a dialog); the app keeps them centred.
+            ("dialog-side", _) => {
+                self.dialog_side = match value {
+                    "left" => Some(egui::Align2::LEFT_CENTER),
+                    "right" => Some(egui::Align2::RIGHT_CENTER),
+                    "center" | "centre" => None,
+                    _ => return Err("dialog-side: left, right or center".into()),
+                };
+            }
+            // Pdfrp 2.0.0: `--redact-patterns tr|general`: Find text and redact with that pattern
+            // set, every match marked and the dialog open on the count.
+            ("redact-patterns", _) => {
+                let set = migez_engine::RedactPatternSet::from_id(value).ok_or("redact-patterns: tr or general")?;
+                self.active_ids().ok_or("`redact-patterns` needs an open document")?;
+                self.redact_with_pattern_set(set);
+            }
             ("find", Some(v)) => {
                 v.open_find();
                 if let Some(f) = v.find.as_mut() {
@@ -327,6 +344,9 @@ impl MigezApp {
                 v.select_pages(&pages);
             }
             ("notice", Some(v)) => v.notice_dismissed = value == "off",
+            // Pdfrp 2.0.0: `--converted-note off` closes the strip a converted file's tab shows
+            // (UDF, e-invoice, drawing), as its ×; `on` shows it again.
+            ("converted-note", Some(v)) => v.converted_note_dismissed = value == "off",
             ("quick", _) => {
                 // `--quick select|hand|note|freetext|highlight|underline|strikeout|ink|line|arrow|square|circle`
                 self.quick_tool = match value {

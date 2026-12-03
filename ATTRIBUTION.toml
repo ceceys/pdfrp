@@ -2532,7 +2532,7 @@ source = "Projenin önceki adı için bir yapay zekâ aracıyla SVG olarak üret
 licence = "LicenseRef-Pdfrp-Marks"
 licence_file = "assets/pdfrp/LICENSE.txt"
 kind = "icon"
-usage = "Hakkında penceresindeki uygulama işareti (crates/ui-egui/src/widgets.rs, app_mark)"
+usage = "Hakkında penceresindeki uygulama işareti (crates/ui-egui/src/widgets.rs, app_mark); 2.0.0: Linux paketlerinin ölçeklenebilir simgesi (hicolor/scalable, packaging/env.sh stage_hicolor)"
 sha256 = "bbbf1b39d583f0be52d8e0b3234c87dec932f774adfc8111dd1bf74ff94b919b"
 
 [[asset]]
@@ -2543,8 +2543,96 @@ source = "Projenin önceki adı için bir yapay zekâ aracıyla SVG olarak üret
 licence = "LicenseRef-Pdfrp-Marks"
 licence_file = "assets/pdfrp/LICENSE.txt"
 kind = "icon"
-usage = "Windows ve Linux'ta pencere, görev çubuğu ve Alt-Tab simgesi (apps/migez-pdf/src/main.rs)"
+usage = "Windows ve Linux'ta pencere, görev çubuğu ve Alt-Tab simgesi (apps/migez-pdf/src/main.rs); 2.0.0: Linux paketlerinin 256 px simgesi, AppImage simgesi ve macOS .icns (packaging/)"
 sha256 = "6ed76ed48ccce9e2f86eecae257b7e71041a445ce3b583b93836a0296f23fb4b"
+
+[[asset]]
+path = "assets/pdfrp/simge-16.png"
+title = "Pdfrp simgesi, 16 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: Linux paketlerinin 16 px simgesi (hicolor, packaging/env.sh stage_hicolor) ve macOS .icns (packaging/macos/package.sh)"
+sha256 = "dac79f0fba4357c7744a125ab2ecb39c79e7c2ce4f9b3e0551a88ae13fefd193"
+
+[[asset]]
+path = "assets/pdfrp/simge-24.png"
+title = "Pdfrp simgesi, 24 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: Linux paketlerinin 24 px simgesi (hicolor, packaging/env.sh stage_hicolor)"
+sha256 = "d7635e86ece7e2e63ec7698dbcb4eaf4c158ef8d5fa8aee4ad9e3d21670d5e77"
+
+[[asset]]
+path = "assets/pdfrp/simge-32.png"
+title = "Pdfrp simgesi, 32 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: Linux paketlerinin 32 px simgesi (hicolor, packaging/env.sh stage_hicolor) ve macOS .icns (packaging/macos/package.sh)"
+sha256 = "b46e3cf769c24ce668a73b9fdf0f902316cb5aec5362d7d66c468e160ea639fe"
+
+[[asset]]
+path = "assets/pdfrp/simge-48.png"
+title = "Pdfrp simgesi, 48 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: Linux paketlerinin 48 px simgesi (hicolor, packaging/env.sh stage_hicolor)"
+sha256 = "defbbf9f1c9b389de3f251cbbaa749a763143caab233d1f6a3148846d291a1e4"
+
+[[asset]]
+path = "assets/pdfrp/simge-64.png"
+title = "Pdfrp simgesi, 64 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: Linux paketlerinin 64 px simgesi (hicolor, packaging/env.sh stage_hicolor) ve macOS .icns (packaging/macos/package.sh)"
+sha256 = "a3cbee330a7eed81447807c8229c5fb47d69306cb4507944b5bfb39b38c9a801"
+
+[[asset]]
+path = "assets/pdfrp/simge-128.png"
+title = "Pdfrp simgesi, 128 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: Linux paketlerinin 128 px simgesi (hicolor, packaging/env.sh stage_hicolor) ve macOS .icns (packaging/macos/package.sh)"
+sha256 = "586376d6d2082b0f7229662367ddd0b5cd54368f438cfd41cf1ead82e0f57d0b"
+
+[[asset]]
+path = "assets/pdfrp/simge-512.png"
+title = "Pdfrp simgesi, 512 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: Linux paketlerinin 512 px simgesi (hicolor, packaging/env.sh stage_hicolor) ve macOS .icns (packaging/macos/package.sh)"
+sha256 = "22976e72c9a9546832dae823480570f36b1a2371cf1209a26fb585bd496f1451"
+
+[[asset]]
+path = "assets/pdfrp/simge-1024.png"
+title = "Pdfrp simgesi, 1024 px"
+author = "Pdfrp projesi (yapay zekâ aracıyla üretildi)"
+source = "assets/pdfrp/simge.svg'den logo ile birlikte çizildi, 2026-11-26 (Pdfrp 2.0.0'da depoya eklendi)"
+licence = "LicenseRef-Pdfrp-Marks"
+licence_file = "assets/pdfrp/LICENSE.txt"
+kind = "icon"
+usage = "2.0.0: macOS uygulama simgesi (.icns, 512 px @2x; packaging/macos/package.sh)"
+sha256 = "e641b8f28f0658a4306983e7701bd30dbce930fb230969264bbc57aadd329e1c"
 
 [[asset]]
 path = "assets/pdfrp/pdfrp.ico"
@@ -2931,8 +3019,8 @@ sha256 = "864ab2f19254e6ac7240bc6a98323197332e8f714d4d3f94831f41309e5ef2f7"
 # unmodified, and checks every file by SHA-256 before and after unpacking. The manifest lists each
 # file with Mozilla's own SHA-256 (attachment.hash and decompressedHash). MPL-2.0 is the one licence
 # outside the asset allowlist, allowed for these models only (xtask/src/assets.rs, MODELS_LICENCE),
-# by the owner's decision of 27.11.2026 after the legal review of 26.11.2026. The statement is
-# Mozilla's trademark policy's, printed right after the source (legal review, 27.11.2026).
+# by the owner's decision of 27.11.2026 after the review of 26.11.2026. The statement is
+# Mozilla's trademark policy's, printed right after the source (reviewed wording, 27.11.2026).
 [[downloaded]]
 manifest = "crates/translate/models-v3.0.json"
 title = "Firefox Translations models (Pdfrp language modules 3.0)"

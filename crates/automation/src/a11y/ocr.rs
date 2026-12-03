@@ -32,11 +32,15 @@ impl Automation {
                 }
                 settings.language = l.trim().into();
             }
+            // Pdfrp 2.0.0: Tesseract reads Turkish too (`ocr::TESSERACT_LANGUAGES`); a missing
+            // `tur` data is said when the job runs.
             Some(l) => {
-                if !migez_engine::ocr::LANGUAGES.iter().any(|x| x.0 == l) {
+                let offered = migez_engine::ocr::engine_languages(settings.engine);
+                if !offered.iter().any(|(code, _)| code == l) {
                     return Err(ToolError::InvalidArgs(format!(
-                        "unsupported language {l:?} (supported: {}; engine windows reads the languages Windows has installed, such as tr)",
-                        migez_engine::ocr::LANGUAGES.iter().map(|(c, _)| *c).collect::<Vec<_>>().join(", ")
+                        "unsupported language {l:?} (engine {}: {}; engine tesseract also reads tr; engine windows reads the languages Windows has installed, such as tr)",
+                        settings.engine.name(),
+                        offered.iter().map(|(c, _)| c.as_str()).collect::<Vec<_>>().join(", ")
                     )));
                 }
                 settings.language = l.into();
@@ -564,6 +568,11 @@ impl Automation {
                         .map(|(code, name)| json!({ "code": code, "name": name }))
                         .collect();
                     v["languages"] = json!(installed);
+                }
+                // Pdfrp 2.0.0: what may be asked of Tesseract (Turkish needs its tur data).
+                if e.id == "tesseract" {
+                    let offered: Vec<Value> = ocr::TESSERACT_LANGUAGES.iter().map(|(code, name)| json!({ "code": code, "name": name })).collect();
+                    v["languages"] = json!(offered);
                 }
                 v
             })

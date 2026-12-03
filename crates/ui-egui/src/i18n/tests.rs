@@ -993,7 +993,7 @@ fn turkish_suffixes_after_pdf_follow_how_it_is_read() {
     let turkish = Lang::from_code("tr").expect("tr registered");
     let wrong = ["i", "ı", "e", "in", "ın", "te", "ten", "tir", "le", "ini", "inin"];
     let mut found = Vec::new();
-    // No exceptions: the legal review's UDF warning says "PDF'ye" too since 27.11.2026.
+    // No exceptions: the reviewed UDF warning says "PDF'ye" too since 27.11.2026.
     for (_, _, translation) in turkish.catalog_texts().flat_map(rows) {
         for (at, _) in translation.match_indices("PDF") {
             let after = translation.get(at + 3..).unwrap_or_default();
@@ -1646,12 +1646,12 @@ fn image_paste_and_home_notifications_are_translated() {
     }
 }
 
-/// Pdfrp: what is said of UDF files in Turkish is the legal review's wording, word for word
+/// Pdfrp: what is said of UDF files in Turkish is reviewed wording, word for word
 /// (26.11.2026; "PDF'ye" in the warning, 27.11.2026): the warning before a signed file is
 /// converted, the note on an unsigned one and the file type's name. No "UYAP compatible", no
 /// "official", no "approved".
 #[test]
-fn the_udf_texts_are_the_legal_reviews_turkish_word_for_word() {
+fn the_udf_texts_are_the_reviewed_turkish_word_for_word() {
     needs_catalogs!();
     let turkish = Lang::from_code("tr").expect("tr registered");
     assert_eq!(
@@ -1664,4 +1664,60 @@ fn the_udf_texts_are_the_legal_reviews_turkish_word_for_word() {
         let said = tr(turkish, source).to_lowercase();
         assert!(!["uyumlu", "resmî", "resmi", "onaylı"].iter().any(|w| said.contains(w)), "{said}");
     }
+}
+
+/// Pdfrp 2.0.0: the e-invoice texts in Turkish are reviewed wording, word for word
+/// (02.12.2026): the tab's note, its addition when Pdfrp's own layout drew the page, and
+/// the conversion note ("e-Belge XML"). No "approved", "compatible", "official" or "original".
+#[test]
+fn the_e_invoice_texts_are_the_reviewed_turkish_word_for_word() {
+    needs_catalogs!();
+    let turkish = Lang::from_code("tr").expect("tr registered");
+    assert_eq!(
+        tr(turkish, migez_engine::EINVOICE_NOTE),
+        "Bu PDF, XML dosyasından Pdfrp'nin çizdiği bir görüntüdür ve XML dosyasının yerine kullanılmak üzere hazırlanmamıştır; XML dosyasını saklayın. XML'deki imza doğrulanmaz ve PDF'ye taşınmaz."
+    );
+    assert_eq!(
+        tr(turkish, migez_engine::EINVOICE_FALLBACK_NOTE),
+        "Dosyada kullanılabilir bir görünüm şablonu bulunmadığından sayfa Pdfrp'nin kendi yerleşimiyle çizildi; belgeyi düzenleyenin görünümünden farklıdır."
+    );
+    let converted = "{name} was converted from an e-document XML file into a new PDF. Saving writes a PDF; the XML file is not changed.";
+    assert_eq!(
+        tr(turkish, converted),
+        "{name}, bir e-Belge XML dosyasından yeni bir PDF'ye dönüştürüldü. Kaydettiğinizde PDF olarak kaydedilir; XML dosyası değişmez."
+    );
+    // What is said when no browser is installed, and why Create ▸ Multiple files leaves an
+    // e-invoice out ("e-Belge", as the conversion note says).
+    let no_browser =
+        "{file}: showing e-invoices as PDF needs Microsoft Edge, Google Chrome or Chromium, and none of them is installed on this computer";
+    assert_eq!(
+        tr(turkish, no_browser),
+        "{file}: e-Belgeleri PDF olarak göstermek için Microsoft Edge, Google Chrome ya da Chromium gerekir; bu bilgisayarda hiçbiri kurulu değil"
+    );
+    let not_here = "{file}: e-invoice XML files can't be added here yet; open it with File ▸ Open, which converts it to a PDF";
+    assert_eq!(tr(turkish, not_here), "{file}: e-Belge XML dosyaları buraya henüz eklenemiyor; Dosya menüsündeki Aç ile açın, PDF'ye dönüştürülür");
+    for source in [migez_engine::EINVOICE_NOTE, migez_engine::EINVOICE_FALLBACK_NOTE, converted, no_browser, not_here] {
+        let said = tr(turkish, source).to_lowercase();
+        assert!(!["uyumlu", "resmî", "resmi", "onaylı", "aslı", "kvkk"].iter().any(|w| said.contains(w)), "{said}");
+    }
+}
+
+/// Pdfrp 2.0.0: Find text and redact's note under the pattern row and its reminder once something
+/// is marked are reviewed wording in Turkish, word for word (02.12.2026). The count's own wording
+/// is unchanged, so the other languages keep their translation of it.
+#[test]
+fn the_redaction_notes_are_the_reviewed_turkish_word_for_word() {
+    needs_catalogs!();
+    let turkish = Lang::from_code("tr").expect("tr registered");
+    assert_eq!(
+        tr(turkish, "Patterns are an aid and do not find every piece of personal data; review the whole document before redacting."),
+        "Kalıplar yardımcıdır, her kişisel veriyi bulmaz; karartmadan önce belgenin tamamını gözden geçirin."
+    );
+    assert_eq!(
+        tr(turkish, "Some places you want to redact may not be marked; review the whole document before applying the redactions."),
+        "Karartmak istediğiniz bazı yerler işaretlenmemiş olabilir; karartmayı uygulamadan önce belgenin tamamını gözden geçirin."
+    );
+    assert_eq!(tr(turkish, "{n} match(es) marked for redaction."), "Karartma için {n} eşleşme işaretlendi.");
+    let literals = ui_literals();
+    assert!(literals.contains("{n} match(es) marked for redaction."), "the count's key is the one the catalogs translate");
 }

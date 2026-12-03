@@ -1,9 +1,10 @@
 //! migez-update — Pdfrp's update check (1.1.0).
 //!
 //! Asks GitHub for the latest release of the public repository (`ceceys/pdfrp`), compares
-//! its tag (`v1.2.0`) with the running version, and for a newer one downloads the installer
-//! (`Pdfrp Kurulum 1.2.0.exe`) to %TEMP% and checks its SHA-256 against the release's
-//! `SHA256SUMS.txt` before anything starts it.
+//! its tag (`v1.2.0`) with the running version, and for a newer one downloads the copy's package
+//! to %TEMP% and checks its SHA-256 against the release's `SHA256SUMS.txt` before anything
+//! starts it. 2.0.0: the package is the platform's ([`Package`]): the Windows installer
+//! (`Pdfrp Kurulum 2.0.0.exe`), the macOS disk image, the AppImage or the Debian package.
 //!
 //! What leaves the computer: HTTPS requests to `api.github.com` (the release), `github.com` (only
 //! this repository's release downloads, [`fetch::DOWNLOAD_PATH`]) and GitHub's file hosts (the two
@@ -22,9 +23,10 @@
 #![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unimplemented, clippy::todo, clippy::unreachable)]
 
 pub mod fetch;
-#[cfg(windows)]
+#[cfg(not(target_arch = "wasm32"))]
 mod https;
 mod install;
+mod package;
 mod release;
 mod version;
 
@@ -35,8 +37,9 @@ pub use fetch::{ALLOWED_HOSTS, DOWNLOAD_PATH, FetchError, FileTransport, LATEST_
 pub use install::{
     DOWNLOAD_PREFIX, INSTALLER_ARGS, InstallError, Verified, clean_old_downloads, download, installer_args, is_download_folder, sha256_hex,
 };
+pub use package::{Arch, Package};
 pub use release::{
-    Asset, CheckError, Latest, Outcome, Release, SUMS_NAME, check, expected_sha256, installer_name, parse_latest, parse_sums, same_name,
+    Asset, CheckError, Latest, Outcome, Release, SUMS_NAME, check, check_for, expected_sha256, installer_name, parse_latest, parse_sums, same_name,
 };
 pub use version::{Identifier, Version};
 

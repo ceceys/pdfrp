@@ -2966,8 +2966,15 @@ fn stripping_extended_xmp_leaves_the_rest_of_the_jpeg() {
 }
 
 #[test]
-fn convertible_is_the_image_text_and_udf_extensions() {
-    let all: Vec<&str> = IMAGE_EXTENSIONS.iter().chain(TEXT_EXTENSIONS.iter()).chain(UDF_EXTENSIONS.iter()).copied().collect();
+fn convertible_is_the_image_text_udf_einvoice_and_drawing_extensions() {
+    let all: Vec<&str> = IMAGE_EXTENSIONS
+        .iter()
+        .chain(TEXT_EXTENSIONS.iter())
+        .chain(UDF_EXTENSIONS.iter())
+        .chain(EINVOICE_EXTENSIONS.iter())
+        .chain(CAD_EXTENSIONS.iter())
+        .copied()
+        .collect();
     assert_eq!(all, CONVERTIBLE.to_vec());
     assert!(OFFICE_EXTENSIONS.iter().all(|e| !CONVERTIBLE.contains(e) && *e != "pdf"));
 }

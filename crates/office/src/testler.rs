@@ -1,12 +1,13 @@
 //! Microsoft Office gerektiren testler. Hepsi `#[ignore]`: `cargo test -p migez-office -- --ignored`.
 //!
 //! Test belgeleri Office'in kendisiyle üretilir (Word'de yeni belge, Excel'de tablo, PowerPoint'te
-//! tek slayt). Hepsi testin geçici klasöründe durur ve test bitince tek tek silinir. PDF'teki
+//! tek slayt). Hepsi testin geçici klasöründe durur ve test bitince tek tek silinir. PDF'deki
 //! Türkçe harfler, PDF Word'e geri çevrilip metni Word'le okunarak denetlenir: Word metni PDF'in
 //! metin katmanından alır, harfler orada bozuksa geri gelen metinde de bozuk olur.
 //!
 //! Testler sırayla çalışır: aynı anda iki test Office'i açıp kapatmasın.
 
+#![allow(clippy::unwrap_used, clippy::panic)]
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::sync_channel;
 use std::sync::{Mutex, MutexGuard};
@@ -203,7 +204,7 @@ fn turkce_harfleri_denetle(klasor: &mut CalismaKlasoru, pdf: &Path, ad: &str) {
     eprintln!("PDF → Word ({ad}): {:?}", baslangic.elapsed());
     assert!(std::fs::read(&docx).unwrap().starts_with(b"PK\x03\x04"), "docx bir ZIP paketi değil");
     let metin = sade(&word_metni_oku(&docx));
-    eprintln!("PDF'ten geri okunan metin ({ad}): {metin}");
+    eprintln!("PDF'den geri okunan metin ({ad}): {metin}");
     assert!(metin.contains(TURKCE), "\"{TURKCE}\" yok: {metin}");
     for harf in TURKCE_HARFLER.chars().filter(|harf| !harf.is_whitespace()) {
         assert!(metin.contains(harf), "'{harf}' yok: {metin}");
@@ -316,7 +317,7 @@ fn csv_bolge_ayarlariyla_hucrelere_bolunur() {
     let docx = klasor.dosya("veri geri.docx");
     pdften_worde_sureli(&pdf, &docx, SURE).unwrap();
     let metin = sade(&word_metni_oku(&docx));
-    eprintln!("CSV (ayraç {ayrac:?}) PDF'ten geri: {metin}");
+    eprintln!("CSV (ayraç {ayrac:?}) PDF'den geri: {metin}");
     assert!(metin.contains(TURKCE), "{metin}");
     for harf in TURKCE_HARFLER.chars().filter(|harf| !harf.is_whitespace()) {
         assert!(metin.contains(harf), "'{harf}' yok: {metin}");

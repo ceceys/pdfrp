@@ -80,6 +80,14 @@ fn main() -> Result<(), String> {
     }
     let mut harness = Harness::builder().with_size(size).with_pixels_per_point(scale).build_eframe(move |_cc| {
         let mut app = MigezApp::new();
+        // The interface language first, made current: what is said of the file opened below (a
+        // converted file's note) is written once, in it, as at the desktop app's launch.
+        for (k, v) in opts.iter().filter(|(k, _)| k == "language") {
+            if let Err(e) = app.set_option(k, v) {
+                eprintln!("shot: --{k} {v}: {e}");
+            }
+        }
+        app.use_interface_language();
         if ocr_verify {
             if let Err(e) = load_ocr_verify(&mut app) {
                 eprintln!("shot: --ocr-verify: {e}");
@@ -93,7 +101,7 @@ fn main() -> Result<(), String> {
                 eprintln!("shot: {f}: {e}");
             }
         }
-        for (k, v) in &opts {
+        for (k, v) in opts.iter().filter(|(k, _)| k != "language") {
             if let Err(e) = app.set_option(k, v) {
                 eprintln!("shot: --{k} {v}: {e}");
             }

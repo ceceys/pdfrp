@@ -544,6 +544,15 @@ pub(crate) fn preferences_body(ui: &mut egui::Ui, app: &mut MigezApp, t: &Tokens
     });
     ui.add_space(12.0);
 
+    // Card (Pdfrp 2.0.0): how DWG and DXF drawings are converted.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        preference_card(ui, t, tl!("Drawings (DWG, DXF)"), Some("layers"), &mut ctx, |ui, ctx| {
+            card_drawings(ui, app, t, ctx);
+        });
+        ui.add_space(12.0);
+    }
+
     // Card 7 (Pdfrp 1.2.0): Language modules of offline translation.
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -921,6 +930,23 @@ fn card_javascript(ui: &mut egui::Ui, app: &mut MigezApp, t: &Tokens, ctx: &mut 
         ),
         t,
     );
+}
+
+/// Content for the Drawings card (Pdfrp 2.0.0): how DWG and DXF drawings become PDFs.
+#[cfg(not(target_arch = "wasm32"))]
+fn card_drawings(ui: &mut egui::Ui, app: &mut MigezApp, t: &Tokens, ctx: &mut PrefSearchContext) {
+    let mut settings = app.session.cad_settings();
+    ctx.label_primary(ui, tl!("Colors"), t);
+    let options = [(false, tl!("As drawn")), (true, tl!("Black only"))];
+    let mut changed = ctx.pill_choice(ui, t, &mut settings.monochrome, &options);
+    ctx.label_secondary(ui, tl!("Black only prints every line and text in black, so light colours such as yellow stay readable on paper."), t);
+    ui.add_space(8.0);
+    changed |=
+        ctx.checkbox(ui, &mut settings.turkish_letters, tl!("Read Ý, Þ and Ð as İ, Ş and Ğ in drawings with the Turkish code page"), t).changed();
+    ctx.label_secondary(ui, tl!("Some drawings store these Turkish letters that way. Turn this off for a drawing that really uses Ý, Þ or Ð."), t);
+    if changed {
+        app.session.set_cad_settings(settings);
+    }
 }
 
 /// Preferences dialog buttons: OK on the right. Returns true to close.

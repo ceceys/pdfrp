@@ -3,7 +3,11 @@
 # exports VERSION, RELEASE and NFPM_ARCH.
 #
 #   nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/release/
-name: migez-pdf
+#
+# Pdfrp 2.0.0: the package is `pdfrp` (the release's file: pdfrp_<version>_<arch>.deb); the
+# programs keep their names (/usr/bin/migez-pdf, /usr/bin/migez-cli), with /usr/bin/pdfrp as a
+# second name for the app. The offline translation helper's builds are under /usr/lib/pdfrp/.
+name: pdfrp
 arch: ${NFPM_ARCH}
 platform: linux
 version: ${VERSION}
@@ -16,17 +20,21 @@ section: graphics
 priority: optional
 maintainer: ${MIGEZ_MAINTAINER}
 vendor: Friday
+homepage: https://github.com/ceceys/pdfrp
 license: MIT
 description: |-
-  Open-source, native PDF workbench: read, comment, fill and sign forms,
-  organize, combine, split, edit, redact, protect and export PDFs.
+  Open-source PDF viewer and editor with a Turkish interface: read, comment,
+  fill and sign forms, organize, combine, split, edit, redact, protect and
+  export PDFs; open UYAP Document Editor (UDF) files; translate offline.
   Includes migez-cli, a headless command runner and opt-in MCP server.
 
 # The binaries link only glibc and libgcc_s directly. Windowing (X11/Wayland, xkbcommon) and the
 # GPU (Vulkan, EGL/GL) are loaded at runtime, so they are dependencies/recommendations here
 # rather than ELF NEEDED entries. Printing likewise shells out to CUPS's lpstat/lp (cups-client);
 # without it the Print dialog still offers Save as PDF, so it is a recommendation, not a hard
-# dependency.
+# dependency. Tesseract with its Turkish data reads Turkish scans (the built-in engine reads
+# English only), LibreOffice converts Word, Excel and PowerPoint files, and Chrome or Chromium
+# turns e-invoices into PDFs: suggestions, each feature says what it needs when it is missing.
 overrides:
   deb:
     depends:
@@ -44,6 +52,14 @@ overrides:
       - libxrandr2
       - mesa-vulkan-drivers
       - xdg-desktop-portal
+      - xdg-utils
+    suggests:
+      - tesseract-ocr
+      - tesseract-ocr-tur
+      - libreoffice-writer
+      - libreoffice-calc
+      - libreoffice-impress
+      - chromium | chromium-browser
   rpm:
     # Library sonames rather than package names, so the same requirements resolve on Fedora/RHEL
     # and openSUSE (which has no libxkbcommon, vulkan-loader or libglvnd-egl package). The glibc
@@ -64,6 +80,7 @@ overrides:
       - libXrandr
       - mesa-vulkan-drivers
       - xdg-desktop-portal
+      - xdg-utils
 
 contents:
   - src: ${STAGE}/usr/bin/migez-pdf
@@ -72,6 +89,12 @@ contents:
   - src: ${STAGE}/usr/bin/migez-cli
     dst: /usr/bin/migez-cli
     file_info: { mode: 0755 }
+  - src: /usr/bin/migez-pdf
+    dst: /usr/bin/pdfrp
+    type: symlink
+  - src: ${STAGE}/usr/lib/pdfrp/
+    dst: /usr/lib/pdfrp/
+    type: tree
   - src: ${STAGE}/usr/share/
     dst: /usr/share/
     type: tree

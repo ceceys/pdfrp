@@ -56,6 +56,8 @@ unicode-segmentation = "1.13"
 # entry is std-only; this target adds `clock` for `chrono::Local::now`.
 chrono = { workspace = true, features = ["clock"] }
 getrandom = "0.4"
+# Pdfrp 2.0.0: DWG and DXF drawings to PDF (vendored acadrust, MPL-2.0). Not in the web build.
+migez-dwg = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 getrandom = { version = "0.4", features = ["wasm_js"] }
@@ -67,5 +69,11 @@ migez-ocr-windows = { workspace = true }
 
 [dev-dependencies]
 migez-testkit = { workspace = true }
+# Pdfrp 2.0.0: made-up e-invoices for einvoice_tests (migez-create's `samples`).
+migez-create = { workspace = true, features = ["test-samples"] }
+# Pdfrp 2.0.0: made-up drawings for cad_tests (migez-dwg's `samples`).
+migez-dwg = { workspace = true, features = ["test-samples"] }
+# Reads GİB's sample documents in einvoice_tests (already a dependency of migez-create).
+roxmltree = "0.21"
 # JBIG2 fixtures (`encode_jbig2_generic`).
 migez-filters = { workspace = true }

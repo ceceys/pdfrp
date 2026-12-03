@@ -21,7 +21,7 @@ path = "src/main.rs"
 # `portable` keeps what `fast` has besides the C++ AVX2 kernel (memory-mapped models, the lean
 # embedding table), so the two builds differ only in the GEMM kernel. fxtranslate's `download`,
 # `net` and `discovery` are never turned on: the helper reads model files from disk and has no
-# network code (legal review, 26.11.2026, condition a). Lex shortlists are not used.
+# network code (review of 26.11.2026, condition a). Lex shortlists are not used.
 [features]
 default = ["fast"]
 fast = ["fxtranslate/fast"]

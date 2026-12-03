@@ -16,6 +16,7 @@ pub mod actions;
 pub mod autotag;
 mod bookmarks;
 pub mod build_info;
+mod cad;
 pub mod camera;
 pub mod camera_clean;
 pub mod camera_edges;
@@ -92,15 +93,30 @@ pub use migez_organize::Standard;
 pub use migez_organize::check_custom_key;
 pub use migez_organize::view::{InitialView, Layout as InitialLayout, Magnification, Navigation};
 
+/// Pdfrp 2.0.0: DWG and DXF drawings (`migez-dwg`); [`source_kind`] tells them apart too.
+#[cfg(not(target_arch = "wasm32"))]
+pub use cad::cad_to_pdf;
+pub use cad::{CAD_NOT_IN_BROWSER, CAD_NOTE, CadSettings, source_kind};
 pub use migez_cos::{Algorithm, civil_from_days};
+pub use migez_create::CAD_EXTENSIONS;
+/// Pdfrp 2.0.0: where the browser that prints e-invoices is installed, if one is.
+#[cfg(not(target_arch = "wasm32"))]
+pub use migez_create::einvoice_browser;
 /// Pdfrp: where LibreOffice is installed, if it is (Office documents convert through it when
 /// the Microsoft Office app isn't there).
 #[cfg(not(target_arch = "wasm32"))]
 pub use migez_create::libreoffice;
 pub use migez_create::{
     CONVERTIBLE, CreateError, IMAGE_EXTENSIONS, ImageResolution, OFFICE_EXTENSIONS, SourceKind, TEXT_EXTENSIONS, UDF_EXTENSIONS, UDF_NOTE,
-    UDF_SIGNED_NOTE, UdfInfo, decode_text, source_kind, udf_signed,
+    UDF_SIGNED_NOTE, UdfInfo, decode_text, udf_signed,
 };
+/// Pdfrp 2.0.0: UBL-TR e-invoices, e-despatch advices and responses (`migez_create::einvoice_to_pdf`).
+pub use migez_create::{
+    EINVOICE_EXTENSIONS, EINVOICE_FALLBACK_NOTE, EINVOICE_NOTE, EInvoiceInfo, EInvoiceKind, NO_BROWSER as EINVOICE_NO_BROWSER, einvoice_to_pdf,
+    is_einvoice,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use migez_dwg::{CadInfo, CadNote, CadPage};
 pub use migez_edit::added::{
     CHAR_SPACING_LIMIT as ADDED_CHAR_SPACING_LIMIT, paste_place as added_paste_place, paste_rect as added_paste_rect, text_rect as added_text_rect,
     text_width as added_text_width,
@@ -143,7 +159,8 @@ pub use migez_print as print;
 pub use migez_redact::Elsewhere as RedactionElsewhere;
 pub use migez_redact::codes::{CODE_SETS as REDACTION_CODE_SETS, CodeSet as RedactionCodeSet};
 pub use migez_redact::patterns::{
-    MAX_WORDS as REDACT_MAX_WORDS, PATTERNS as REDACT_PATTERNS, Pattern as RedactPattern, find as find_pattern, word_list as redact_word_list,
+    MAX_WORDS as REDACT_MAX_WORDS, PATTERN_SETS as REDACT_PATTERN_SETS, PATTERNS as REDACT_PATTERNS, Pattern as RedactPattern,
+    PatternSet as RedactPatternSet, find as find_pattern, find_any as find_patterns, word_list as redact_word_list,
 };
 pub use migez_redact::redacted_file_name;
 pub use migez_redact::sanitize::{HIDDEN, Hidden};
@@ -207,7 +224,11 @@ fn display_config(config: &migez_render::RenderConfig) -> migez_render::RenderCo
 pub const MAX_STAMP_LINE: usize = 200;
 
 #[cfg(test)]
+mod cad_tests;
+#[cfg(test)]
 mod document_actions_tests;
+#[cfg(test)]
+mod einvoice_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -40,7 +40,7 @@ pub const ALLOWED_LICENCES: &[&str] = &[
 /// Firefox Translations models, which the desktop app downloads at run time, after the user agrees,
 /// from this repository's own release ([`MODELS_RELEASES`]), unmodified: a `[[downloaded]]` entry
 /// of kind `model` whose source is [`MODELS_SOURCE`]. The owner allowed it on 27.11.2026 after the
-/// legal review of 26.11.2026. fxtranslate's code, the other MPL-2.0 exception, is a dependency
+/// review of 26.11.2026. fxtranslate's code, the other MPL-2.0 exception, is a dependency
 /// (deny.toml), not an asset.
 pub const MODELS_LICENCE: &str = "MPL-2.0";
 /// Where those models come from.
@@ -48,7 +48,7 @@ pub const MODELS_SOURCE: &str = "https://github.com/mozilla/translations";
 /// Where Pdfrp republishes them; every file of the exception must be downloaded from here.
 pub const MODELS_RELEASES: &str = "https://github.com/ceceys/pdfrp/releases/download/";
 /// Mozilla's trademark policy asks a project that says it is based on Mozilla's technology to say,
-/// equally prominently, that it isn't associated with Mozilla (legal review, 27.11.2026): the
+/// equally prominently, that it isn't associated with Mozilla (review, 27.11.2026): the
 /// models' entry carries this statement, and ATTRIBUTION.md prints it right after the source.
 pub const MODELS_STATEMENT: &str = "Pdfrp is not officially associated with Mozilla or its products.";
 

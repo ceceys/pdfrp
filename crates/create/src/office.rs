@@ -66,8 +66,10 @@ pub fn libreoffice() -> Option<std::path::PathBuf> {
     native::libreoffice()
 }
 
+/// The sidecar process plumbing (private folder, time limit, stopping a process tree), which the
+/// e-invoice browser sidecar uses too.
 #[cfg(not(target_arch = "wasm32"))]
-mod native {
+pub(crate) mod native {
     use super::{CreateError, MAX_PDF, office_extension};
     use std::ffi::OsString;
     use std::path::{Path, PathBuf};
@@ -149,10 +151,10 @@ mod native {
 "#;
 
     /// A private temporary folder, removed (with everything in it) when dropped.
-    pub(super) struct WorkDir(pub(super) PathBuf);
+    pub(crate) struct WorkDir(pub(crate) PathBuf);
 
     impl WorkDir {
-        pub(super) fn new() -> std::io::Result<Self> {
+        pub(crate) fn new() -> std::io::Result<Self> {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             let n = NEXT.fetch_add(1, Ordering::Relaxed);
             let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
@@ -178,7 +180,7 @@ mod native {
     }
 
     /// `path` as a `file://` URL, which `-env:UserInstallation` takes.
-    pub(super) fn file_url(path: &Path) -> String {
+    pub(crate) fn file_url(path: &Path) -> String {
         let path = path.to_string_lossy().replace('\\', "/");
         let mut url = String::from("file://");
         // A Windows path (`C:/…`) needs the third slash a Unix path already starts with.
@@ -195,7 +197,7 @@ mod native {
         url
     }
 
-    pub(super) enum Run {
+    pub(crate) enum Run {
         Exited(ExitStatus),
         TimedOut,
         /// The watched folder grew past its limit while the command ran.
@@ -220,7 +222,7 @@ mod native {
     /// document that converts to an enormous PDF can't fill the disk before it is checked).
     /// `soffice` hands the conversion to its own child, `soffice.bin`, which would
     /// otherwise outlive the kill, holding the profile folder and its memory.
-    pub(super) fn run_limited(mut command: Command, timeout: Duration, watch: Option<(&Path, u64)>) -> std::io::Result<Run> {
+    pub(crate) fn run_limited(mut command: Command, timeout: Duration, watch: Option<(&Path, u64)>) -> std::io::Result<Run> {
         #[cfg(unix)]
         {
             use std::os::unix::process::CommandExt;

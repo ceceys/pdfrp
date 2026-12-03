@@ -3,7 +3,7 @@
 
 use egui::Pos2;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable;
+use egui_kittest::kittest::{NodeT, Queryable};
 use migez_ui_egui::{Dialog, MigezApp, SaveTarget};
 
 fn harness() -> Harness<'static, MigezApp> {
@@ -648,6 +648,175 @@ fn redaction_search_can_match_case_and_whole_words() {
     h.get_by_label("Mark all").click();
     h.run_steps(3);
     assert_eq!((marks(&h), h.state().redact_search.found), (2, Some(2)));
+}
+
+/// A made-up page of personal data in a Turkish document; every number is invented, with check
+/// digits worked out for the test.
+const TURKISH_MEMO: &str = "TCKN 12345678950\nVKN 9876543217\nIBAN TR94 0009 9000 0000 0001 2345 67\nTel 0532 123 45 67\n\
+                            E-posta deneme@ornek.com.tr\nPlaka 34 ABC 123\nHatali 12345678951\nTarih 01.10.2026";
+
+fn memo_in(language: &'static str) -> Harness<'static, MigezApp> {
+    let memo = migez_engine::Session::new().create_from_text("memo", TURKISH_MEMO).unwrap().to_vec();
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(move |_cc| {
+        let mut app = MigezApp::new();
+        app.set_option("language", language).unwrap();
+        app.open_bytes("memo.pdf", None, memo.clone()).unwrap();
+        app
+    });
+    h.run_steps(4);
+    h.state_mut().execute("redact.search");
+    h.run_steps(2);
+    h
+}
+
+/// The combo box showing `value`.
+fn combo<'a>(h: &'a Harness<'static, MigezApp>, value: &str) -> egui_kittest::Node<'a> {
+    h.query_all_by_role(egui::accesskit::Role::ComboBox)
+        .find(|n| n.value().as_deref() == Some(value))
+        .unwrap_or_else(|| panic!("a combo box showing {value:?}"))
+}
+
+/// Find text and redact's note under the pattern row, in English (reviewed wording, 02.12.2026).
+const PATTERNS_NOTE: &str = "Patterns are an aid and do not find every piece of personal data; review the whole document before redacting.";
+
+/// What it adds once something is marked, on a line of its own (the same reviewed wording).
+const UNMARKED_REMINDER: &str = "Some places you want to redact may not be marked; review the whole document before applying the redactions.";
+
+/// The same two in Turkish, word for word.
+const PATTERNS_NOTE_TR: &str = "Kalıplar yardımcıdır, her kişisel veriyi bulmaz; karartmadan önce belgenin tamamını gözden geçirin.";
+const UNMARKED_REMINDER_TR: &str =
+    "Karartmak istediğiniz bazı yerler işaretlenmemiş olabilir; karartmayı uygulamadan önce belgenin tamamını gözden geçirin.";
+
+/// Whether the dialog shows `label`, enabled (not greyed out).
+fn shown(h: &Harness<'static, MigezApp>, label: &str) -> bool {
+    h.query_by_label(label).is_some_and(|n| !n.accesskit_node().is_disabled())
+}
+
+/// Find text and redact says, in every mode and never greyed out, that patterns don't find every
+/// piece of personal data; once something is marked it adds, on a line of its own under the count,
+/// that some places may not be. "No matches." stays as it was, with no reminder.
+#[test]
+fn find_text_and_redact_says_to_review_the_whole_document() {
+    let mut h = memo_in("en");
+    for mode in ["Single word or phrase", "Multiple words or phrases", "Patterns", "Single word or phrase"] {
+        h.get_by_role_and_label(egui::accesskit::Role::RadioButton, mode).click();
+        h.run_steps(2);
+        assert!(shown(&h, PATTERNS_NOTE), "{mode}: the note shows, enabled");
+        assert!(h.query_by_label(UNMARKED_REMINDER).is_none(), "{mode}: nothing searched yet");
+    }
+    // Nothing found: the count line alone.
+    h.state_mut().redact_search.text = "Absent".into();
+    h.run_steps(2);
+    h.get_by_label("Mark all").click();
+    h.run_steps(3);
+    h.get_by_label("No matches.");
+    assert!(h.query_by_label(UNMARKED_REMINDER).is_none(), "no reminder when nothing was marked");
+    assert!(shown(&h, PATTERNS_NOTE));
+    // One match: the count, and the reminder below it.
+    h.state_mut().redact_search.text = "TCKN".into();
+    h.run_steps(2);
+    h.get_by_label("Mark all").click();
+    h.run_steps(3);
+    assert_eq!((marks(&h), h.state().redact_search.found), (1, Some(1)));
+    let count = h.get_by_label("1 match(es) marked for redaction.").rect();
+    let reminder = h.get_by_label(UNMARKED_REMINDER).rect();
+    assert!(reminder.min.y >= count.max.y, "the reminder is under the count: {count:?}, {reminder:?}");
+    assert!(shown(&h, PATTERNS_NOTE) && shown(&h, UNMARKED_REMINDER));
+    // The note is under the pattern row and above the OCR note.
+    let note = h.get_by_label(PATTERNS_NOTE).rect();
+    let ocr = h.get_by_label("Text in images isn't found; recognise text (OCR) first.").rect();
+    let pattern_row = h.get_by_label("Pattern set").rect();
+    assert!(pattern_row.max.y <= note.min.y && note.max.y <= ocr.min.y, "{pattern_row:?}, {note:?}, {ocr:?}");
+}
+
+/// In a Turkish interface Find text and redact ▸ Patterns starts on the Turkey set with all its
+/// patterns: one click marks the identity and tax numbers, the IBAN, the phone number, the
+/// e-mail address and the plate, and leaves the rest. The note and the reminder are in Turkish,
+/// word for word.
+#[test]
+fn a_turkish_interface_starts_patterns_on_the_turkey_set() {
+    if crate::support::skip_without_catalogs("a_turkish_interface_starts_patterns_on_the_turkey_set") {
+        return;
+    }
+    let mut h = memo_in("tr");
+    assert!(shown(&h, PATTERNS_NOTE_TR), "the note, in Turkish");
+    assert!(h.query_by_label(UNMARKED_REMINDER_TR).is_none());
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Kalıplar").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::Turkey, None)), "the Turkey set, all of its patterns");
+    combo(&h, "Türkiye");
+    combo(&h, "Setteki tüm kalıplar");
+    h.get_by_label("Tümünü işaretle").click();
+    h.run_steps(3);
+    assert_eq!((marks(&h), h.state().redact_search.found), (6, Some(6)));
+    h.get_by_label("Karartma için 6 eşleşme işaretlendi.");
+    assert!(shown(&h, PATTERNS_NOTE_TR) && shown(&h, UNMARKED_REMINDER_TR), "the note and the reminder, in Turkish");
+    // One pattern of the set alone, picked from the list.
+    combo(&h, "Setteki tüm kalıplar").click();
+    h.run_steps(2);
+    h.get_by_label("T.C. Kimlik Numaraları").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::Turkey, Some(migez_engine::RedactPattern::TrIdentity))));
+    h.get_by_label("Tümünü işaretle").click();
+    h.run_steps(3);
+    assert_eq!((marks(&h), h.state().redact_search.found), (7, Some(1)));
+}
+
+/// In an English interface Patterns starts as it did before there were sets (General, phone
+/// numbers); picking the Turkey set picks all of its patterns.
+#[test]
+fn an_english_interface_starts_patterns_on_the_general_set() {
+    let mut h = memo_in("en");
+    h.get_by_role_and_label(egui::accesskit::Role::RadioButton, "Patterns").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::General, Some(migez_engine::RedactPattern::Phone))));
+    combo(&h, "Phone Numbers");
+    combo(&h, "General").click();
+    h.run_steps(2);
+    h.get_by_label("Turkey").click();
+    h.run_steps(2);
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::Turkey, None)));
+    combo(&h, "Turkey");
+    combo(&h, "All patterns in the set");
+    h.get_by_label("Mark all").click();
+    h.run_steps(3);
+    assert_eq!((marks(&h), h.state().redact_search.found), (6, Some(6)));
+}
+
+/// Pdfrp 2.0.0: `--redact-patterns tr` (screenshots, the control channel) does what picking the
+/// Turkey set and Mark all does: the six numbers marked, the dialog open on the count. Without a
+/// document, or with a set that doesn't exist, it says so.
+#[test]
+fn the_redact_patterns_option_marks_a_set_and_opens_the_dialog() {
+    let mut h = memo_in("en");
+    h.state_mut().dialog = None;
+    h.run_steps(2);
+    h.state_mut().set_option("redact-patterns", "tr").unwrap();
+    h.run_steps(3);
+    assert!(matches!(h.state().dialog, Some(Dialog::RedactSearch)));
+    assert_eq!(h.state().redact_search.patterns, Some((migez_engine::RedactPatternSet::Turkey, None)));
+    assert_eq!((marks(&h), h.state().redact_search.found), (6, Some(6)));
+    h.get_by_label("6 match(es) marked for redaction.");
+    assert!(h.state_mut().set_option("redact-patterns", "xx").is_err());
+    assert!(MigezApp::new().set_option("redact-patterns", "tr").is_err(), "no document");
+}
+
+/// Pdfrp 2.0.0: `--dialog-side right` stands dialogs at the right of the window (screenshots that
+/// show the page beside a dialog); `center` brings them back to the middle, where the app keeps
+/// them. A side that doesn't exist says so.
+#[test]
+fn the_dialog_side_option_stands_dialogs_aside() {
+    let mut h = memo_in("en");
+    let centred = h.get_by_label("Mark all").rect();
+    h.state_mut().set_option("dialog-side", "right").unwrap();
+    h.run_steps(3);
+    let right = h.get_by_label("Mark all").rect();
+    assert!(right.min.x > centred.min.x + 100.0 && right.max.x < 1400.0, "{centred:?}, then {right:?}");
+    h.state_mut().set_option("dialog-side", "center").unwrap();
+    h.run_steps(3);
+    let back = h.get_by_label("Mark all").rect();
+    assert!((back.min.x - centred.min.x).abs() < 2.0, "{centred:?}, back at {back:?}");
+    assert!(h.state_mut().set_option("dialog-side", "up").is_err());
 }
 
 #[test]

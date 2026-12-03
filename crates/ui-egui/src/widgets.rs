@@ -28,9 +28,28 @@ fn dialog_frame(ctx: &egui::Context) -> egui::Frame {
         .shadow(ctx.global_style().visuals.window_shadow)
 }
 
+/// Where [`modal`]s stand this frame (`MigezApp::dialog_side`).
+fn dialog_side_id() -> egui::Id {
+    egui::Id::unique("pdfrp-dialog-side")
+}
+
+/// Pdfrp 2.0.0: put this frame's [`modal`]s at `side` of the window (`None`: centred), a
+/// window margin in from its edge. Screenshots only (`--dialog-side`); the app keeps them centred.
+pub fn set_dialog_side(ctx: &egui::Context, side: Option<egui::Align2>) {
+    ctx.data_mut(|d| d.insert_temp(dialog_side_id(), side));
+}
+
 /// A modal with the card fill, a 10-point corner and room around its contents.
 pub fn modal(ctx: &egui::Context, id: impl std::hash::Hash + std::fmt::Debug) -> egui::Modal {
-    egui::Modal::new(egui::Id::unique(id)).frame(dialog_frame(ctx))
+    let id = egui::Id::unique(id);
+    let modal = egui::Modal::new(id).frame(dialog_frame(ctx));
+    match ctx.data(|d| d.get_temp::<Option<egui::Align2>>(dialog_side_id())).flatten() {
+        Some(side) => {
+            // In from the edge by the right rail's width, so the rail stays in view.
+            modal.area(egui::Modal::default_area(id).anchor(side, -side.to_sign() * 72.0))
+        }
+        None => modal,
+    }
 }
 
 /// Show [`modal`], outline its controls, and remember the card rect for layout checks.
@@ -841,7 +860,8 @@ mod tests {
             assert_eq!(image.pixels.first().map(|p| p.a()), Some(0), "a transparent ground");
             let trimmed = trim(&image);
             let [w, h] = trimmed.size;
-            assert!(w < 800 && h < 200 && w > 4 * h, "the marks, wide: {:?}", trimmed.size);
+            // "Pdfrp" trims to about 3.3 : 1 (428 × 130); the old, longer name was wider than 4 : 1.
+            assert!(w < 800 && h < 200 && w > 3 * h, "the marks, wide: {:?}", trimmed.size);
             // The marks touch every edge of the box they are cut to.
             let row = |y: usize| (0..w).any(|x| trimmed.pixels[y * w + x].a() > 0);
             let column = |x: usize| (0..h).any(|y| trimmed.pixels[y * w + x].a() > 0);

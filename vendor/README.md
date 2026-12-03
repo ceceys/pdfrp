@@ -41,9 +41,9 @@ vendors below retain their independent path patches and licenses.
 Permissively licensed crates we carry small patches for. Each directory keeps the upstream
 licence files unchanged. Every patch is marked `PdfCraft patch:` in the source, is covered by a
 PdfCraft test, and should be proposed upstream. Remove the vendored copy once upstream releases
-the fix. Vendoring copyleft code is never allowed (plan/adr/0001), with one exception: fxtranslate
-(MPL-2.0, file-level copyleft; [below](#fxtranslate-pdfrp-120)). GPL, AGPL and LGPL code stays out
-without exception.
+the fix. Vendoring copyleft code is never allowed (plan/adr/0001), with two exceptions, both
+MPL-2.0 (file-level copyleft): fxtranslate ([below](#fxtranslate-pdfrp-120)) and acadrust
+([below](#acadrust-pdfrp-200)). GPL, AGPL and LGPL code stays out without exception.
 
 A PdfCraft patch in `hayro-syntax::Page::base_dimensions` expresses the existing one-point floor as a raw reciprocal of `/UserUnit`, rounded upward only when f32 multiplication would fall below one point. Five `pdfcraft-render` regressions with prefix `raster::tests::raw_crop_` cover the observed dimensions, origins and rotations, units 41/47, bounded vector rasters and the nearly-zero fallback, which is US Letter since patch 44. Accepted page-unit policy and licences are unchanged.
 
@@ -174,12 +174,12 @@ is built in memory.
 [fxtranslate 0.5.0](https://crates.io/crates/fxtranslate/0.5.0), the translation engine of the
 offline translation helper `pdfrp-ceviri` (`apps/pdfrp-ceviri`), is licensed under the Mozilla
 Public License 2.0: file-level copyleft, not one of the permissive licences above. It is one of the
-two MPL-2.0 exceptions the owner allowed on 27.11.2026, after the legal review of 26.11.2026;
+two MPL-2.0 exceptions the owner allowed on 27.11.2026, after the review of 26.11.2026;
 the other is the translation models themselves (`ATTRIBUTION.toml`, `[[downloaded]]`).
 Why it is acceptable: the MPL's copyleft covers only the MPL files, so Pdfrp's own code stays MIT
 as a "Larger Work" (MPL 3.3); the source of these files, changes included, stays published here
-(MPL 3.2) and NOTICE says where; their licence notices stay as they are (MPL 3.4). It is the only
-vendored MPL code, and the exception is for it alone. It is a path dependency of `pdfrp-ceviri` only, never of Pdfrp itself: Pdfrp starts the
+(MPL 3.2) and NOTICE says where; their licence notices stay as they are (MPL 3.4). Its exception
+is for it alone; acadrust (below) has its own. It is a path dependency of `pdfrp-ceviri` only, never of Pdfrp itself: Pdfrp starts the
 helper as a separate program. Every file here stays under the MPL-2.0, its `LICENSE` is unchanged,
 the bundled C++ headers keep theirs (`vendor/gemmology`, MIT; `vendor/xsimd`, BSD-3-Clause), and the
 two changed files (`src/gemmology_shim.cpp`, `build.rs`, both for building on Windows) are listed,
@@ -188,3 +188,24 @@ The executables' recipients are told where this source is (NOTICE). The features
 and `discovery` stay off. The exception covers fxtranslate's code, not its test data: the two
 files under `tests/fixtures/`, which only fxtranslate's own `tests/packaging.rs` reads, are left
 out of this copy (`PDFRP-DEGISIKLIKLER.md`).
+
+## acadrust (Pdfrp 2.0.0)
+
+[acadrust 0.6.9](https://crates.io/crates/acadrust/0.6.9) reads DWG and DXF drawings and resolves
+them into a scene (layers, colours, linetypes, blocks, viewports) for `crates/dwg`, which writes
+the PDF. It is licensed under the Mozilla Public License 2.0, the third MPL-2.0 exception the owner
+allowed (02.12.2026, AGENTS.md §1.2; deny.toml). Unlike fxtranslate it is linked into Pdfrp.exe and
+migez-cli.exe: Pdfrp's own files stay MIT as a "Larger Work" (MPL 3.3); the source of these files,
+Pdfrp's changes included, stays published here (MPL 3.2) and NOTICE says where; the licence notice
+stays as it is (MPL 3.4), and every changed file starts with the MPL's Exhibit A notice.
+
+Pdfrp builds it with `parallel` and `render` only. Pdfrp's changes, all listed with their hashes
+before and after in [`acadrust/PDFRP-DEGISIKLIKLER.md`](acadrust/PDFRP-DEGISIKLIKLER.md):
+`render` no longer brings wgpu (the renderer is the `gpu` feature) nor the MPL-licensed
+single-stroke font (`stroke-font`), so that font is never built and can't reach a PDF; `GlyphRun`
+carries its layer; `CompileOptions::read_files` keeps a drawing from making Pdfrp read any file it
+names (images, underlays: a path may be a network share); limits for files built to exhaust
+memory or time (`max_primitives`, nesting depth, linetype repeats, hatch lines); and `draw_order`
+and `layout_block_name` are exported, so `crates/dwg` calls them and keeps no copy of acadrust's
+code. The tests, examples, their drawings and the compiled font (`assets/`) are left out of this
+copy.

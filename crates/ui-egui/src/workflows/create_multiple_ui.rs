@@ -43,8 +43,15 @@ impl MigezApp {
                     continue;
                 }
             };
+            let einvoice = migez_engine::source_kind(&name, &bytes) == Some(SourceKind::EInvoice);
             let (kind, pdf) = match self.session.convert_to_pdf_inline(&name, &Arc::new(bytes)) {
                 Ok(converted) => converted,
+                // Pdfrp 2.0.0: the engine's message names an e-invoice and says why it is left out
+                // (it converts with File ▸ Open), in the interface language.
+                Err(EditError::Source(why)) if einvoice => {
+                    refused.push(crate::engine_errors::localized(&why));
+                    continue;
+                }
                 Err(error) => {
                     refused.push(format!("{name} ({error})"));
                     continue;
@@ -101,29 +108,44 @@ impl MigezApp {
     /// Convert the picked files, join them in the order picked, and open the result in the page
     /// grid. A file that can't be converted is left out (and named in a notice); a file that can't be
     /// read stops the run. Files are read as their turn comes, so one file's bytes are held at a time.
+    /// Pdfrp 2.0.0: an e-invoice XML file can't be added here yet; the notice says so in its place,
+    /// with where it does convert (File ▸ Open), as the engine's message says it.
     pub(crate) fn stage_create_multiple<I>(&mut self, files: I)
     where
         I: IntoIterator<Item = Result<(String, Vec<u8>), (String, String)>>,
     {
-        let (mut refused, mut converted) = (Vec::new(), 0usize);
+        let (mut refused, mut converted, mut einvoices) = (Vec::new(), 0usize, false);
         let mut files = files.into_iter();
         let session = &self.session;
         let sources = std::iter::from_fn(|| {
             loop {
                 match files.next()? {
-                    Ok((name, bytes)) => match session.convert_to_pdf_inline(&name, &Arc::new(bytes)) {
-                        Ok((_, pdf)) => {
-                            converted += 1;
-                            return Some(Ok((stem(&name).to_string(), pdf, None)));
+                    Ok((name, bytes)) => {
+                        let einvoice = migez_engine::source_kind(&name, &bytes) == Some(SourceKind::EInvoice);
+                        match session.convert_to_pdf_inline(&name, &Arc::new(bytes)) {
+                            Ok((_, pdf)) => {
+                                converted += 1;
+                                return Some(Ok((stem(&name).to_string(), pdf, None)));
+                            }
+                            // The message names the file and says why, in the interface language.
+                            Err(EditError::Source(why)) if einvoice => {
+                                einvoices = true;
+                                refused.push(crate::engine_errors::localized(&why));
+                            }
+                            Err(_) => refused.push(name),
                         }
-                        Err(_) => refused.push(name),
-                    },
+                    }
                     Err((name, error)) => return Some(Err(Stop::Read { name, error })),
                 }
             }
         });
         let bytes = match session.combine_each(sources) {
             Ok(Some(bytes)) => bytes,
+            // Nothing made, and e-invoices among the files: say why each was left out.
+            Ok(None) if einvoices => {
+                self.notify(crate::i18n::fmt(tl!("Left out: {names}"), &[("names", &refused.join(", "))]));
+                return;
+            }
             Ok(None) => {
                 self.notify_tr("None of those files can be made into a PDF; use PDFs, images or .txt files");
                 return;

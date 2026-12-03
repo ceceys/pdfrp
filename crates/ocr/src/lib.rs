@@ -816,7 +816,7 @@ mod tests {
             ("macos", "Pdfrp.app/Contents/MacOS", "Pdfrp.app/Contents/Resources/models"),
             ("linux-deb-rpm", "usr/bin", "usr/share/migez-pdf/models"),
             ("linux-tar", "migez-1.0.0-linux-x86_64/bin", "migez-1.0.0-linux-x86_64/share/migez-pdf/models"),
-            ("appimage", "MigEZPdf.AppDir/usr/bin", "MigEZPdf.AppDir/usr/share/migez-pdf/models"),
+            ("appimage", "Pdfrp.AppDir/usr/bin", "Pdfrp.AppDir/usr/share/migez-pdf/models"),
             ("flatpak", "app/bin", "app/share/migez-pdf/models"),
             ("freebsd", "usr/local/bin", "usr/local/share/migez-pdf/models"),
         ];

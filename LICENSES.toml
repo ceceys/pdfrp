@@ -16,7 +16,7 @@ sha256 = "d7ea2d110e94863f82d53c2122bc57fd2fec1288219adfd825adebec4bd2a12e"
 [[document]]
 source = "NOTICE"
 destination = "NOTICE"
-sha256 = "bff9a2c2902f345f2c70dd06b05ecace2e9286765f9c810ec02e805942ab667f"
+sha256 = "07c615e44e4c75c1b07d55d1672aedb15471f57fe730428247b8e6d24fca1d0a"
 
 [[document]]
 source = "vendor/edit-session/LICENSE-MIT"
@@ -154,6 +154,23 @@ licences = ["BSD-3-Clause"]
 destination = "vendor/fxtranslate/vendor/xsimd/LICENSE"
 sha256 = "501352acba62cc54e8e3d293754d606f919c9b425b962193c211f9fa29cd9940"
 origin = "https://static.crates.io/crates/fxtranslate/fxtranslate-0.5.0.crate#vendor/xsimd/LICENSE"
+
+# Pdfrp 2.0.0: acadrust (DWG and DXF, linked into Pdfrp; the third MPL-2.0 exception). Its MPL text
+# differs from fxtranslate's in a few lines, so it is a document of its own, installed as
+# acadrust/LICENSE-MPL-2.0.txt (kurulum/pdfrp.iss); no `licences`, as for fxtranslate. Its notice
+# for the ACadSharp code it adapts carries the full MIT text (also in NOTICE).
+[[document]]
+source = "vendor/acadrust/LICENSE"
+destination = "vendor/acadrust/LICENSE"
+sha256 = "9e83d639d5f01d42bd019923d48cc485155f10d20c81f6294902976fe2715fca"
+origin = "https://static.crates.io/crates/acadrust/acadrust-0.6.9.crate#LICENSE"
+
+[[document]]
+source = "vendor/acadrust/THIRD_PARTY_NOTICES.md"
+licences = ["MIT"]
+destination = "vendor/acadrust/THIRD_PARTY_NOTICES.md"
+sha256 = "1d2aefa0d656aafe286d8601a35d078ddc43bbae72bd40706e3adc8bb57aa9c2"
+origin = "https://static.crates.io/crates/acadrust/acadrust-0.6.9.crate#THIRD_PARTY_NOTICES.md"
 
 [[document]]
 source = "vendor/vello_common/LICENSE-MIT"

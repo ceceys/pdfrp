@@ -39,7 +39,7 @@ const WORD_BASKI_KALITESI: i32 = 0;
 const WORD_TUM_BELGE: i32 = 0;
 /// `wdExportDocumentContent`.
 const WORD_BELGE_ICERIGI: i32 = 0;
-/// `wdExportCreateHeadingBookmarks`: başlıklar PDF'te yer imi olur.
+/// `wdExportCreateHeadingBookmarks`: başlıklar PDF'de yer imi olur.
 const WORD_BASLIK_YER_IMLERI: i32 = 1;
 /// `wdFormatDocumentDefault`: `.docx`.
 const WORD_DOCX: i32 = 16;

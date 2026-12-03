@@ -192,6 +192,15 @@ impl Automation {
             Some("separate") => true,
             Some(m) => return Err(ToolError::InvalidArgs(format!("mode must be \"combine\" or \"separate\", not {m:?}"))),
         };
+        // Pdfrp 2.0.0: how drawings print, for this session.
+        if let Some(colors) = a.opt_str("cad_colors")? {
+            let settings = self
+                .session
+                .cad_settings()
+                .with_colors_name(colors)
+                .ok_or_else(|| ToolError::InvalidArgs(format!("cad_colors must be \"color\" or \"monochrome\", not {colors:?}")))?;
+            self.session.set_cad_settings(settings);
+        }
         if separate {
             return self.create_separate(a, &paths);
         }

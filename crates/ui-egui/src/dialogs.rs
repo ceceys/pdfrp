@@ -1399,7 +1399,7 @@ fn dialog_udf_signed(ui: &mut egui::Ui, app: &mut MigezApp, req: &mut Pending) -
 }
 
 /// Pdfrp 1.2.0: `Dialog::TranslateDownload` content: a language module the translation (or
-/// Preferences' Download) needs isn't installed; download it? (The legal review's wording,
+/// Preferences' Download) needs isn't installed; download it? (Reviewed wording,
 /// `translate::download_dialog`.) Returns `false`: it has its own buttons.
 fn dialog_translate_download(ui: &mut egui::Ui, app: &mut MigezApp, req: &mut Pending) -> bool {
     #[cfg(not(target_arch = "wasm32"))]
@@ -1738,7 +1738,7 @@ fn dialog_about(ui: &mut egui::Ui) -> bool {
     });
     ui.add_space(8.0);
     ui.label(egui::RichText::new(tl!("Open-source licences: in the lisanslar folder of the installation.")).color(t.text_muted).small());
-    // Pdfrp 1.2.0: offline translation's licences (the legal review's wording, 27.11.2026):
+    // Pdfrp 1.2.0: offline translation's licences (reviewed wording, 27.11.2026):
     // fxtranslate, the language modules, the MPL-2.0 text, and NOTICE's paragraph.
     #[cfg(not(target_arch = "wasm32"))]
     about_licences(ui);
@@ -1749,9 +1749,29 @@ fn dialog_about(ui: &mut egui::Ui) -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 const MPL_2_0: &str = include_str!("../../../vendor/fxtranslate/LICENSE");
 
-/// About ▸ Licences: the translation helper's and the language modules' licence, where their
-/// source is, and the licence text. Every line that names Mozilla says that Pdfrp isn't
-/// associated with it, in the same size and colour (Mozilla's trademark policy).
+/// Pdfrp 2.0.0: About ▸ Licences for the drawing reader, English as the code writes them; the
+/// Turkish is in the catalog.
+#[cfg(not(target_arch = "wasm32"))]
+mod drawing_wording {
+    /// acadrust's line, `{source}` its vendored source at this version's tag. The same words as
+    /// fxtranslate's line, so one catalog line serves both.
+    pub const ACADRUST_LINE: &str = "Mozilla Public License 2.0 · modified for Pdfrp · Source code: {source}";
+    /// ACadSharp's line: part of acadrust's DWG reader is adapted from it, under the MIT License.
+    pub const ACADSHARP_LINE: &str =
+        "MIT License · Copyright (c) 2021 Albert Domenech · part of acadrust's DWG reader is adapted from it; the notice is in NOTICE.txt";
+    /// The line under the licences: whose marks AutoCAD and DWG are.
+    pub const TRADEMARKS: &str = "AutoCAD and DWG are registered trademarks or trademarks of Autodesk, Inc. Pdfrp is not affiliated with Autodesk.";
+}
+
+/// Where the vendored acadrust source of this version is: its tag in the public repository.
+#[cfg(not(target_arch = "wasm32"))]
+fn acadrust_source() -> String {
+    format!("https://github.com/ceceys/pdfrp/tree/v{}/vendor/acadrust", migez_engine::build_info::PRODUCT_VERSION)
+}
+
+/// About ▸ Licences: the translation helper's, the language modules' and the drawing reader's
+/// licences, where their source is, and the licence texts. Every line that names Mozilla says that
+/// Pdfrp isn't associated with it, in the same size and colour (Mozilla's trademark policy).
 #[cfg(not(target_arch = "wasm32"))]
 fn about_licences(ui: &mut egui::Ui) {
     use crate::translate::{fxtranslate_source, wording};
@@ -1767,7 +1787,9 @@ fn about_licences(ui: &mut egui::Ui) {
     };
     line(ui, "fxtranslate 0.5.0", &crate::i18n::fmt(tl!(wording::FXTRANSLATE_LINE), &[("source", &source)]));
     line(ui, tl!("Language modules"), tl!(wording::MODULES_LINE));
-    line(ui, tl!("License text"), "LICENSE-MPL-2.0.txt · https://mozilla.org/MPL/2.0/");
+    line(ui, "acadrust 0.6.9", &crate::i18n::fmt(tl!(drawing_wording::ACADRUST_LINE), &[("source", &acadrust_source())]));
+    line(ui, "ACadSharp", tl!(drawing_wording::ACADSHARP_LINE));
+    line(ui, tl!("License text"), "LICENSE-MPL-2.0.txt, acadrust/LICENSE-MPL-2.0.txt · https://mozilla.org/MPL/2.0/");
     ui.add_space(4.0);
     ui.add(egui::Label::new(crate::i18n::fmt(tl!(wording::NOTICE), &[("source", &source)])).selectable(true).wrap());
     egui::CollapsingHeader::new("Mozilla Public License 2.0").id_salt("about-mpl").show(ui, |ui| {
@@ -1775,6 +1797,8 @@ fn about_licences(ui: &mut egui::Ui) {
             ui.add(egui::Label::new(egui::RichText::new(MPL_2_0).monospace().small()).selectable(true).wrap());
         });
     });
+    ui.add_space(4.0);
+    ui.add(egui::Label::new(tl!(drawing_wording::TRADEMARKS)).selectable(true).wrap());
 }
 
 fn dialog_pin_tool(ui: &mut egui::Ui, app: &mut MigezApp, req: &mut Pending) -> bool {

@@ -1,8 +1,11 @@
 //! Search & Redact patterns (Acrobat's Find Text ▸ Patterns): phone numbers, email addresses,
-//! credit card numbers, US Social Security numbers, dates and IBANs. Each matcher works on a page's
-//! text as characters and returns character ranges; callers map them to glyphs and areas.
+//! credit card numbers, US Social Security numbers, dates and IBANs, and the Turkey set (see
+//! [`PatternSet`]). Each matcher works on a page's text as characters and returns character
+//! ranges; callers map them to glyphs and areas.
 
 use std::ops::Range;
+
+mod turkey;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pattern {
@@ -12,9 +15,32 @@ pub enum Pattern {
     Ssn,
     Date,
     Iban,
+    /// T.C. identity number (T.C. Kimlik No), check digits verified.
+    TrIdentity,
+    /// Turkish tax identification number (VKN), check digit verified.
+    TrTaxId,
+    /// Turkish IBAN (TR and 24 digits), mod-97 verified.
+    TrIban,
+    /// Turkish mobile and fixed-line phone number.
+    TrPhone,
+    /// Turkish vehicle registration plate.
+    TrPlate,
 }
 
-pub const PATTERNS: [Pattern; 6] = [Pattern::Phone, Pattern::Email, Pattern::CreditCard, Pattern::Ssn, Pattern::Date, Pattern::Iban];
+/// Every pattern, each set's in order: [`PatternSet::General`]'s, then [`PatternSet::Turkey`]'s own.
+pub const PATTERNS: [Pattern; 11] = [
+    Pattern::Phone,
+    Pattern::Email,
+    Pattern::CreditCard,
+    Pattern::Ssn,
+    Pattern::Date,
+    Pattern::Iban,
+    Pattern::TrIdentity,
+    Pattern::TrTaxId,
+    Pattern::TrIban,
+    Pattern::TrPhone,
+    Pattern::TrPlate,
+];
 
 impl Pattern {
     pub fn label(self) -> &'static str {
@@ -25,6 +51,11 @@ impl Pattern {
             Pattern::Ssn => "Social Security Numbers",
             Pattern::Date => "Dates",
             Pattern::Iban => "IBAN Numbers",
+            Pattern::TrIdentity => "T.C. Identity Numbers",
+            Pattern::TrTaxId => "Tax Identification Numbers (VKN)",
+            Pattern::TrIban => "IBAN Numbers (TR)",
+            Pattern::TrPhone => "Phone Numbers (Turkey)",
+            Pattern::TrPlate => "Vehicle Registration Plates",
         }
     }
 
@@ -36,11 +67,66 @@ impl Pattern {
             Pattern::Ssn => "ssn",
             Pattern::Date => "date",
             Pattern::Iban => "iban",
+            Pattern::TrIdentity => "tr-identity",
+            Pattern::TrTaxId => "tr-tax-id",
+            Pattern::TrIban => "tr-iban",
+            Pattern::TrPhone => "tr-phone",
+            Pattern::TrPlate => "tr-plate",
         }
     }
 
     pub fn from_id(id: &str) -> Option<Self> {
         PATTERNS.into_iter().find(|p| p.id() == id)
+    }
+}
+
+/// A set of patterns for one country's documents, which Find text and redact lists together.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PatternSet {
+    /// Acrobat's patterns: phone numbers, e-mail, credit cards, US SSNs, dates, IBANs.
+    General,
+    /// Numbers common in Turkish documents: identity and tax numbers, Turkish IBANs and
+    /// phone numbers, vehicle plates, and e-mail addresses.
+    Turkey,
+}
+
+pub const PATTERN_SETS: [PatternSet; 2] = [PatternSet::General, PatternSet::Turkey];
+
+const GENERAL: [Pattern; 6] = [Pattern::Phone, Pattern::Email, Pattern::CreditCard, Pattern::Ssn, Pattern::Date, Pattern::Iban];
+const TURKEY: [Pattern; 6] = [Pattern::TrIdentity, Pattern::TrTaxId, Pattern::TrIban, Pattern::TrPhone, Pattern::TrPlate, Pattern::Email];
+
+impl PatternSet {
+    pub fn label(self) -> &'static str {
+        match self {
+            PatternSet::General => "General",
+            PatternSet::Turkey => "Turkey",
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            PatternSet::General => "general",
+            PatternSet::Turkey => "tr",
+        }
+    }
+
+    pub fn from_id(id: &str) -> Option<Self> {
+        PATTERN_SETS.into_iter().find(|s| s.id() == id)
+    }
+
+    /// The set's patterns, in the order they are listed.
+    pub fn patterns(self) -> &'static [Pattern] {
+        match self {
+            PatternSet::General => &GENERAL,
+            PatternSet::Turkey => &TURKEY,
+        }
+    }
+
+    /// The set an interface language starts with: Turkey for Turkish (`tr`, `tr-…`), General
+    /// for every other language.
+    pub fn for_language(code: &str) -> Self {
+        let code = code.to_ascii_lowercase();
+        if code == "tr" || code.starts_with("tr-") || code.starts_with("tr_") { PatternSet::Turkey } else { PatternSet::General }
     }
 }
 
@@ -122,6 +208,12 @@ const PHONE_LABELS: [&str; 24] = [
 
 /// Whether the text before `i` is a phone label, with one to four spaces, colons or dots between.
 fn labelled(s: &[char], i: usize) -> bool {
+    labelled_with(s, i, &PHONE_LABELS)
+}
+
+/// Whether the text before `i` is one of `labels` (lowercase), with one to four spaces, colons
+/// or dots between.
+fn labelled_with(s: &[char], i: usize, labels: &[&str]) -> bool {
     let before = |k: usize| k.checked_sub(1).and_then(|p| s.get(p)).copied();
     let mut j = i;
     while i - j < 4 && before(j).is_some_and(|c| matches!(c, ' ' | ':' | '.' | '\u{a0}')) {
@@ -135,7 +227,7 @@ fn labelled(s: &[char], i: usize) -> bool {
         return false;
     }
     let label: String = s.get(j..end).unwrap_or_default().iter().flat_map(|c| c.to_lowercase()).collect();
-    PHONE_LABELS.contains(&label.as_str())
+    labels.contains(&label.as_str())
 }
 
 fn phone(s: &[char], i: usize) -> Option<usize> {
@@ -576,6 +668,11 @@ pub fn find(pattern: Pattern, text: &[char]) -> Vec<Range<usize>> {
         Pattern::Ssn => ssn,
         Pattern::Date => date,
         Pattern::Iban => iban,
+        Pattern::TrIdentity => turkey::identity_number,
+        Pattern::TrTaxId => turkey::tax_number,
+        Pattern::TrIban => turkey::turkish_iban,
+        Pattern::TrPhone => turkey::phone,
+        Pattern::TrPlate => turkey::plate,
     };
     let mut out = Vec::new();
     let mut i = 0;
@@ -586,6 +683,25 @@ pub fn find(pattern: Pattern, text: &[char]) -> Vec<Range<usize>> {
                 i += n;
             }
             _ => i += 1,
+        }
+    }
+    out
+}
+
+/// Character ranges of `text` matching any of `patterns` (a whole set at once), in order, with
+/// overlapping or touching matches of different patterns joined into one.
+pub fn find_any(patterns: &[Pattern], text: &[char]) -> Vec<Range<usize>> {
+    join(patterns.iter().flat_map(|p| find(*p, text)).collect())
+}
+
+/// `ranges` in order, overlapping or touching ones joined.
+fn join(mut all: Vec<Range<usize>>) -> Vec<Range<usize>> {
+    all.sort_by_key(|r| (r.start, r.end));
+    let mut out: Vec<Range<usize>> = Vec::with_capacity(all.len());
+    for r in all {
+        match out.last_mut() {
+            Some(last) if r.start <= last.end => last.end = last.end.max(r.end),
+            _ => out.push(r),
         }
     }
     out
@@ -1007,6 +1123,52 @@ mod tests {
             let spaced = printed(example);
             assert_eq!(found(Pattern::Iban, &spaced), vec![spaced.clone()], "printed {spaced}");
         }
+    }
+
+    #[test]
+    fn pattern_sets_cover_every_pattern_and_pick_by_language() {
+        // Ids are unique and read back, for patterns and sets.
+        let ids: std::collections::HashSet<&str> = PATTERNS.iter().map(|p| p.id()).collect();
+        assert_eq!(ids.len(), PATTERNS.len());
+        for p in PATTERNS {
+            assert_eq!(Pattern::from_id(p.id()), Some(p));
+            assert!(PATTERN_SETS.iter().any(|s| s.patterns().contains(&p)), "{p:?} is in no set");
+        }
+        for s in PATTERN_SETS {
+            assert_eq!(PatternSet::from_id(s.id()), Some(s));
+        }
+        assert_eq!(PatternSet::from_id("de"), None);
+        // The General set is Acrobat's, as before; Turkey lists e-mail too.
+        assert_eq!(PatternSet::General.patterns(), &PATTERNS[..6]);
+        assert_eq!(
+            PatternSet::Turkey.patterns(),
+            [Pattern::TrIdentity, Pattern::TrTaxId, Pattern::TrIban, Pattern::TrPhone, Pattern::TrPlate, Pattern::Email]
+        );
+        for (code, set) in [
+            ("tr", PatternSet::Turkey),
+            ("TR", PatternSet::Turkey),
+            ("tr-TR", PatternSet::Turkey),
+            ("en", PatternSet::General),
+            ("de", PatternSet::General),
+            ("", PatternSet::General),
+            ("trk", PatternSet::General),
+        ] {
+            assert_eq!(PatternSet::for_language(code), set, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn a_whole_set_joins_overlapping_matches() {
+        // A labelled ten-digit number that is both a phone number and a valid (made-up) tax
+        // number is marked once.
+        let text: Vec<char> = "Cep: 5321234565 ve ali@ornek.com.tr".chars().collect();
+        let number = 5..15;
+        assert_eq!(find(Pattern::TrPhone, &text), std::slice::from_ref(&number));
+        assert_eq!(find(Pattern::TrTaxId, &text), std::slice::from_ref(&number));
+        assert_eq!(find_any(PatternSet::Turkey.patterns(), &text), [5..15, 19..35]);
+        assert!(find_any(&[], &text).is_empty());
+        // Overlapping and touching ranges become one, in order; apart ones stay apart.
+        assert_eq!(join(vec![8..12, 0..3, 2..5, 5..6, 10..11, 20..22]), [0..6, 8..12, 20..22]);
     }
 
     #[test]

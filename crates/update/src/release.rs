@@ -1,15 +1,17 @@
 //! The release GitHub answers with, the two assets an update needs, and SHA256SUMS.txt.
 
 use crate::fetch::{FetchError, MAX_RELEASE_JSON, Transport};
+use crate::package::Package;
 use crate::version::Version;
 
-/// The checksum list every release carries beside the installer (`sha256sum` format).
+/// The checksum list every release carries beside its packages (`sha256sum` format).
 pub const SUMS_NAME: &str = "SHA256SUMS.txt";
 
-/// The installer's name in a release: `Pdfrp Kurulum 1.2.0.exe`. GitHub stores an uploaded
+/// The Windows installer's name in a release: `Pdfrp Kurulum 1.2.0.exe`. GitHub stores an uploaded
 /// asset's name with its spaces as dots (`Pdfrp.Kurulum.1.2.0.exe`); [`same_name`] takes both.
+/// The other packages' names: [`Package::file_name`].
 pub fn installer_name(version: &Version) -> String {
-    format!("Pdfrp Kurulum {version}.exe")
+    Package::WindowsInstaller.file_name(version)
 }
 
 /// Whether two asset names are the same file: equal once spaces are read as dots (GitHub renames
@@ -31,7 +33,7 @@ pub struct Asset {
     pub sha256: Option<String>,
 }
 
-/// A newer release, with the installer and the checksum list the update needs.
+/// A newer release, with the package and the checksum list the update needs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Release {
     pub version: Version,
@@ -39,6 +41,10 @@ pub struct Release {
     pub tag: String,
     /// The release's web page (`html_url`).
     pub page: String,
+    /// Which kind of file [`Release::installer`] is (2.0.0: the copy's own, [`Package::this_copy`]).
+    pub package: Package,
+    /// The package's file: the Windows installer, the macOS disk image, the AppImage or the
+    /// Debian package.
     pub installer: Asset,
     pub sums: Asset,
 }
@@ -146,20 +152,29 @@ pub fn parse_latest(json: &[u8]) -> Result<Latest, CheckError> {
 }
 
 /// Asks `url` (normally [`crate::LATEST_URL`]) for the latest release and compares it with
-/// `current`. A newer release must carry its installer ([`installer_name`]) and SHA256SUMS.txt;
-/// a draft or pre-release is never offered.
+/// `current`, for the running copy's package ([`Package::this_copy`]): [`check_for`].
 pub fn check(transport: &dyn Transport, url: &str, current: &Version) -> Result<Outcome, CheckError> {
+    check_for(transport, url, current, Package::this_copy())
+}
+
+/// [`check`] for a given package. A newer release must carry that package's file
+/// ([`Package::file_name`]) and SHA256SUMS.txt; a draft or pre-release is never offered. The
+/// latest release must be an application release (`v1.2.3`): the language modules' release
+/// (`models-v3.0`) is never made the latest one, and reads as an unusable answer if it is.
+/// `package` is `None` on a system no package is built for: a newer release is then unusable.
+pub fn check_for(transport: &dyn Transport, url: &str, current: &Version, package: Option<Package>) -> Result<Outcome, CheckError> {
     let mut body = Vec::new();
     transport.get(url, MAX_RELEASE_JSON, &mut body)?;
     let latest = parse_latest(&body)?;
     if latest.draft || latest.pre_release || latest.version.is_pre_release() || latest.version <= *current {
         return Ok(Outcome::UpToDate(latest.version));
     }
-    let wanted = installer_name(&latest.version);
+    let package = package.ok_or_else(|| CheckError::Invalid(format!("release {} has no package for this system", latest.tag)))?;
+    let wanted = package.file_name(&latest.version);
     let find = |name: &str| latest.assets.iter().find(|a| same_name(&a.name, name)).cloned();
     let installer = find(&wanted).ok_or_else(|| CheckError::Invalid(format!("release {} has no {wanted}", latest.tag)))?;
     let sums = find(SUMS_NAME).ok_or_else(|| CheckError::Invalid(format!("release {} has no {SUMS_NAME}", latest.tag)))?;
-    Ok(Outcome::Newer(Release { version: latest.version, tag: latest.tag, page: latest.page, installer, sums }))
+    Ok(Outcome::Newer(Release { version: latest.version, tag: latest.tag, page: latest.page, package, installer, sums }))
 }
 
 /// Whether `hex` is a SHA-256 in lowercase hex.

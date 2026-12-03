@@ -29,6 +29,10 @@ mcp = ["dep:base64"]
 
 [dev-dependencies]
 migez-fonts = { workspace = true }
+# Pdfrp 2.0.0: made-up e-invoices for converting_e_invoices_through_tools.
+migez-create = { workspace = true, features = ["test-samples"] }
+# Pdfrp 2.0.0: made-up drawings for converting_drawings_through_tools.
+migez-dwg = { workspace = true, features = ["test-samples"] }
 png = "0.18"
 flate2.workspace = true
 migez-model = { workspace = true }

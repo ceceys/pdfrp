@@ -84,11 +84,40 @@ Vendored (vendor/, patched; see vendor/README.md):
 
 Offline translation (Pdfrp 1.2.0)
 
-pdfrp-ceviri.exe contains a version of fxtranslate 0.5.0 modified for Pdfrp (Mozilla Public License 2.0). Source code, including the changes: https://github.com/ceceys/pdfrp/tree/v1.2.0/vendor/fxtranslate. The language modules are Mozilla's Firefox Translations models (MPL-2.0), distributed unmodified. Source: https://github.com/mozilla/translations (earlier model repository: https://github.com/mozilla/firefox-translations-models). Pdfrp is not officially associated with Mozilla or its products.
+pdfrp-ceviri.exe contains a version of fxtranslate 0.5.0 modified for Pdfrp (Mozilla Public License 2.0). Source code, including the changes: https://github.com/ceceys/pdfrp/tree/v2.0.0/vendor/fxtranslate. The language modules are Mozilla's Firefox Translations models (MPL-2.0), distributed unmodified. Source: https://github.com/mozilla/translations (earlier model repository: https://github.com/mozilla/firefox-translations-models). Pdfrp is not officially associated with Mozilla or its products.
 
-pdfrp-ceviri.exe, fxtranslate 0.5.0'ın Pdfrp için değiştirilmiş bir sürümünü içerir (Mozilla Public License 2.0). Değişiklik dahil kaynak kodu: https://github.com/ceceys/pdfrp/tree/v1.2.0/vendor/fxtranslate. Dil modülleri Mozilla'nın Firefox Translations modelleridir (MPL-2.0) ve değiştirilmeden dağıtılır. Kaynak: https://github.com/mozilla/translations (önceki model deposu: https://github.com/mozilla/firefox-translations-models). Pdfrp'nin Mozilla ya da Mozilla ürünleriyle bir bağlantısı yoktur.
+pdfrp-ceviri.exe, fxtranslate 0.5.0'ın Pdfrp için değiştirilmiş bir sürümünü içerir (Mozilla Public License 2.0). Değişiklik dahil kaynak kodu: https://github.com/ceceys/pdfrp/tree/v2.0.0/vendor/fxtranslate. Dil modülleri Mozilla'nın Firefox Translations modelleridir (MPL-2.0) ve değiştirilmeden dağıtılır. Kaynak: https://github.com/mozilla/translations (önceki model deposu: https://github.com/mozilla/firefox-translations-models). Pdfrp'nin Mozilla ya da Mozilla ürünleriyle bir bağlantısı yoktur.
 
 The Mozilla Public License 2.0: LICENSE-MPL-2.0.txt (installed beside this file; in the repository vendor/fxtranslate/LICENSE), https://mozilla.org/MPL/2.0/. The changes are listed in vendor/fxtranslate/PDFRP-DEGISIKLIKLER.md.
+
+DWG and DXF drawings (Pdfrp 2.0.0)
+
+Pdfrp.exe and migez-cli.exe contain a version of acadrust 0.6.9 (by Hakan AK, https://github.com/hakanaktt/acadrust) modified for Pdfrp, under the Mozilla Public License 2.0. Source code, including the changes: https://github.com/ceceys/pdfrp/tree/v2.0.0/vendor/acadrust. The changes are listed in vendor/acadrust/PDFRP-DEGISIKLIKLER.md. Its licence text: acadrust/LICENSE-MPL-2.0.txt (installed beside this file; in the repository vendor/acadrust/LICENSE), https://mozilla.org/MPL/2.0/.
+
+Pdfrp.exe ve migez-cli.exe, acadrust 0.6.9'un (Hakan AK, https://github.com/hakanaktt/acadrust) Pdfrp için değiştirilmiş bir sürümünü içerir (Mozilla Public License 2.0). Değişiklik dahil kaynak kodu: https://github.com/ceceys/pdfrp/tree/v2.0.0/vendor/acadrust. Değişiklikler vendor/acadrust/PDFRP-DEGISIKLIKLER.md dosyasında listelenir. Lisans metni: acadrust/LICENSE-MPL-2.0.txt (bu dosyanın yanında kurulur; depoda vendor/acadrust/LICENSE), https://mozilla.org/MPL/2.0/.
+
+acadrust's DWG reader and writer include code ported and adapted from ACadSharp, under the MIT License (vendor/acadrust/THIRD_PARTY_NOTICES.md):
+
+  ACadSharp
+  Copyright (c) 2021 Albert Domenech
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
 
 fxtranslate bundles two C++ header libraries, unchanged, compiled into the AVX2 build of pdfrp-ceviri.exe:
 - gemmology — MIT, Copyright (c) 2023 Serge Guelton; its original 8-bit code Copyright (c) 2017--2019 University of Edinburgh, Nikolay Bogoychev, Mateusz Chudyk, Kenneth Heafield, and Microsoft Corporation. See vendor/fxtranslate/vendor/gemmology/LICENSE (installed as fxtranslate/gemmology-LICENSE.txt).

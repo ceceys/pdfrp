@@ -35,6 +35,9 @@ pub const TABLE: &[(&str, Class)] = &[
     ("crypt", Class::Standalone(0)),
     ("arlington", Class::Standalone(0)),
     ("prc", Class::Standalone(0)),
+    // Pdfrp 2.0.0: XSLT 1.0 and XPath 1.0 over roxmltree, for e-invoice stylesheets; no
+    // workspace dependencies.
+    ("xslt", Class::Standalone(0)),
     // L1 object layer
     ("cos", Class::Standalone(1)),
     // L2 core model
@@ -65,6 +68,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("ocr-windows", Class::Layer(4)),
     // Pdfrp: conversion through an installed Microsoft Office; no workspace dependencies.
     ("office", Class::Layer(4)),
+    // Pdfrp 2.0.0: DWG and DXF drawings to PDF over the vendored acadrust (cos, fonts).
+    ("dwg", Class::Layer(4)),
     ("create", Class::Layer(4)),
     ("export", Class::Layer(4)),
     ("optimize", Class::Layer(4)),

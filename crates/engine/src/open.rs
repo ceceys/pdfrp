@@ -21,6 +21,8 @@ pub struct OpenContext {
     highlight: bool,
     captions: Arc<StatusCaptions>,
     xfa_time_scale: u32,
+    /// Pdfrp 2.0.0: how a drawing opened here is converted.
+    cad: crate::CadSettings,
 }
 
 /// A fully prepared document that has not yet been registered in a session.
@@ -60,6 +62,13 @@ impl OpenContext {
         guard(|| Session::prepare_open_unguarded(self, name, path, bytes, password))
             .unwrap_or_else(|m| Err(OpenError::Invalid(format!("reading it failed unexpectedly ({m})"))))
     }
+
+    /// Pdfrp 2.0.0: the drawing `bytes` as a new PDF, with the session's drawing settings
+    /// ([`crate::cad_to_pdf`]), away from the session's thread.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn cad_to_pdf(&self, name: &str, bytes: &[u8]) -> Result<(Arc<Vec<u8>>, migez_dwg::CadInfo), crate::EditError> {
+        crate::cad_to_pdf(name, bytes, self.cad, self.now)
+    }
 }
 
 impl Session {
@@ -72,6 +81,7 @@ impl Session {
             highlight: self.field_highlight,
             captions: self.captions.clone(),
             xfa_time_scale: self.xfa_time_scale.unwrap_or(1),
+            cad: self.cad,
         }
     }
 

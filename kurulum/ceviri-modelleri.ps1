@@ -14,7 +14,7 @@
     en-zh-Hant'ın dosya adları Mozilla'da aynı (model.enzh..., srcvocab.enzh...), Release'te bir ad
     bir kez geçebilir. Ön ek her dosyaya konur, böylece kural tektir ve ad yönü söyler.
   - <Cikti>\models-manifest.json: aynı dosya, Release'e yüklenir (Mozilla'daki özgün SHA-256
-    değerleriyle; hukuk incelemesi 26.11).
+    değerleriyle; gözden geçirme 26.11).
   - <Cikti>\yukleme-listesi.tsv: Release'teki ad, yerel dosya, bayt, SHA-256 (yüklenecek her dosya).
   - <Cikti>\SHA256SUMS.txt: Release'teki bütün dosyaların SHA-256'sı.
   - <Cikti>\LICENSE-MPL-2.0.txt: Mozilla Public License 2.0 metni (vendor\fxtranslate\LICENSE).

@@ -66,7 +66,7 @@ alanlarında Office'in kendi iletisi durur ve ayraç içinde eklenir, örneğin:
    - Parola: Office'e bilerek yanlış bir parola verilir (PowerPoint'te `dosya::parola::` biçimi).
      Parolasız belgede yok sayılır; parolalı belgede parola penceresi açılmaz, `ParolaKorumali` döner.
 7. Dışa aktarma: Word ve Excel `ExportAsFixedFormat` (PDF, baskı kalitesi, belge özellikleri; Word'de
-   başlıklardan yer imleri ve etiketli PDF), PowerPoint `SaveAs(…, ppSaveAsPDF)`. PDF'ten Word'e:
+   başlıklardan yer imleri ve etiketli PDF), PowerPoint `SaveAs(…, ppSaveAsPDF)`. PDF'den Word'e:
    `SaveAs2(…, wdFormatDocumentDefault)`.
 8. Sonuç önce çalışma klasörüne yazılır, türü denetlenir (`%PDF-`, `.docx` için ZIP imzası), sonra
    hedefe tek adımda taşınır (başka birimdeyse hedefin yanına kopyalanıp üzerine adlandırılır). Yarım
@@ -181,4 +181,4 @@ cargo test -p migez-office -- --ignored
 
 Test belgeleri Office'in kendisiyle üretilir (Word'de yeni belge, Excel'de tablo, PowerPoint'te tek
 slayt; parolalı ve eski biçimli sürümleri de), testin geçici klasöründe durur ve tek tek silinir.
-PDF'teki Türkçe harfler PDF Word'e geri çevrilip metni Word'le okunarak denetlenir.
+PDF'deki Türkçe harfler PDF Word'e geri çevrilip metni Word'le okunarak denetlenir.

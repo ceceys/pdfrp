@@ -860,6 +860,9 @@ pub struct MigezApp {
     pub redact_before: Option<RedactPrefs>,
     pub redact_pages_draft: RedactPagesDraft,
     pub redact_search: RedactSearchDraft,
+    /// Where dialogs stand: `None` centred (the app always), else at that side of the window,
+    /// so a screenshot can show the page beside a dialog (`--dialog-side right`).
+    pub dialog_side: Option<egui::Align2>,
     pub hidden_draft: HiddenDraft,
     pub print_draft: PrintDraft,
     pub link_draft: Option<LinkDraft>,

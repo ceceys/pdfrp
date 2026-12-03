@@ -28,8 +28,8 @@ pub const UDF_EXTENSIONS: [&str; 1] = ["udf"];
 pub(crate) const SIGNED_SUBJECT: &str = "UDF dosyasından dönüştürüldü; elektronik imza taşınmadı";
 
 /// What is said of a UDF file with an e-signature before it is converted, in English: the app
-/// says it in the interface language, from its catalog, where the Turkish is the legal review's
-/// wording, word for word (26.11.2026). Change neither without that review.
+/// says it in the interface language, from its catalog, where the Turkish is reviewed wording,
+/// word for word (26.11.2026). Change neither without a new review.
 pub const UDF_SIGNED_NOTE: &str = "This UDF file contains an electronic signature. Pdfrp does not verify the signature and does not carry it over to the PDF; the PDF to be created does not replace the signed document. Where the signed document is required, use and keep the UDF file itself. The appearance may differ from how it looks in the UYAP Document Editor.";
 
 /// What is said of a UDF file without one (the same review's wording).

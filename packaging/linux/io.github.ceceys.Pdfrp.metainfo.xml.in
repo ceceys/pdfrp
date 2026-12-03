@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata (software centres). Template: package.sh substitutes @VERSION@ and @DATE@
+     from Cargo.toml and the build date. -->
+<component type="desktop-application">
+  <id>io.github.ceceys.Pdfrp</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Pdfrp</name>
+  <summary>Read, organize, combine, split and secure PDFs</summary>
+  <summary xml:lang="tr">PDF okuyun, düzenleyin, birleştirin, bölün ve koruyun</summary>
+  <developer id="io.github.ceceys">
+    <name>Friday</name>
+  </developer>
+  <description>
+    <p>
+      Pdfrp is an open-source PDF viewer and editor with a Turkish interface. Read, comment on,
+      fill in and sign PDFs; organize, combine and split pages; edit, redact, protect and export
+      documents; open UYAP Document Editor (UDF) files and convert them to PDF; translate
+      selected text offline.
+    </p>
+    <p xml:lang="tr">
+      Pdfrp, Türkçe arayüzlü, açık kaynak bir PDF görüntüleyici ve düzenleyicidir. PDF okuma,
+      yorumlama, form doldurma ve imzalama, sayfa düzenleme, birleştirme ve bölme, karartma,
+      parola koruması, UDF dosyalarını açıp PDF'ye dönüştürme ve çevrimdışı çeviri yapar.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.ceceys.Pdfrp.desktop</launchable>
+  <icon type="stock">io.github.ceceys.Pdfrp</icon>
+  <url type="homepage">https://github.com/ceceys/pdfrp</url>
+  <url type="bugtracker">https://github.com/ceceys/pdfrp/issues</url>
+  <categories>
+    <category>Office</category>
+    <category>Viewer</category>
+  </categories>
+  <keywords>
+    <keyword>pdf</keyword>
+    <keyword>viewer</keyword>
+    <keyword>annotate</keyword>
+    <keyword>forms</keyword>
+    <keyword>udf</keyword>
+  </keywords>
+  <branding>
+    <!-- The logo's teal and navy (assets/pdfrp/simge.svg). -->
+    <color type="primary" scheme_preference="light">#0E8F8A</color>
+    <color type="primary" scheme_preference="dark">#14284B</color>
+  </branding>
+  <requires>
+    <display_length compare="ge">760</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>tablet</control>
+  </supports>
+  <provides>
+    <binary>migez-pdf</binary>
+    <mediatype>application/pdf</mediatype>
+    <mediatype>application/x-uyap-udf</mediatype>
+    <mediatype>application/x-ubl-invoice+xml</mediatype>
+    <mediatype>image/vnd.dwg</mediatype>
+    <mediatype>image/vnd.dxf</mediatype>
+  </provides>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

@@ -37,19 +37,24 @@
 ; altına koyar (/DCeviri=<klasör>). Dil modülleri kurulumda yoktur: kullanıcı onaylayınca
 ; %LOCALAPPDATA%\Pdfrp\models altına indirilir; kullanıcı verisi olarak kaldırmada silinmez.
 ; Lisanslar: LICENSE-MPL-2.0.txt (fxtranslate ve dil modülleri), fxtranslate\ altında gemmology ve
-; xsimd lisansları (AVX2 derlemesine giren C++ başlıkları).
+; xsimd lisansları (AVX2 derlemesine giren C++ başlıkları); 2.0.0'dan beri acadrust\LICENSE-MPL-2.0.txt
+; (Pdfrp.exe'ye bağlı DWG ve DXF okuyucu).
 ; Upstream'in WiX dosyalarından (packaging\windows) bağımsızdır, onlara dokunmaz.
 ; Bu dosya BOM'lu UTF-8 kaydedilmelidir (Türkçe harfler var).
 
 #define AppName "Pdfrp"
 #ifndef AppVersion
-  #define AppVersion "1.2.0"
+  #define AppVersion "2.0.0"
 #endif
 #define AppPublisher "Friday"
 #define AppExeName "Pdfrp.exe"
 #define ProgId "MigEZPdf.PDF"
 ; UDF dosyalarının (UYAP Doküman Editörü'nün kullandığı) "Birlikte aç" girişi (iç kimlik).
 #define UdfProgId "MigEZPdf.UDF"
+; 2.0.0: e-Fatura, e-Arşiv ve e-İrsaliye XML dosyalarının "Birlikte aç" girişi (iç kimlik).
+#define EFaturaProgId "MigEZPdf.EFatura"
+; 2.0.0: DWG ve DXF çizimlerinin "Birlikte aç" girişi (iç kimlik).
+#define CizimProgId "MigEZPdf.Cizim"
 ; Programın 1.0.1'e kadarki adı ve exe'si: yalnız eski kurulumun kalıntılarını silmek için.
 #define EskiAd "Mig-EZ Pdf"
 #define EskiExe "Mig-EZ Pdf.exe"
@@ -139,6 +144,9 @@ Source: "{#Ceviri}\portable\pdfrp-ceviri.exe"; DestDir: "{app}\ceviri\portable";
 Source: "{#Kok}\vendor\fxtranslate\LICENSE"; DestDir: "{app}\lisanslar"; DestName: "LICENSE-MPL-2.0.txt"; Flags: ignoreversion
 Source: "{#Kok}\vendor\fxtranslate\vendor\gemmology\LICENSE"; DestDir: "{app}\lisanslar\fxtranslate"; DestName: "gemmology-LICENSE.txt"; Flags: ignoreversion
 Source: "{#Kok}\vendor\fxtranslate\vendor\xsimd\LICENSE"; DestDir: "{app}\lisanslar\fxtranslate"; DestName: "xsimd-LICENSE.txt"; Flags: ignoreversion
+; 2.0.0: acadrust'ın (DWG ve DXF okuyucu, MPL-2.0) kendi lisans metni; fxtranslate'in MPL metninden
+; birkaç satırı farklı olduğu için ayrıca kurulur. ACadSharp'ın MIT bildirimi NOTICE'tadır.
+Source: "{#Kok}\vendor\acadrust\LICENSE"; DestDir: "{app}\lisanslar\acadrust"; DestName: "LICENSE-MPL-2.0.txt"; Flags: ignoreversion
 ; Açık kaynak lisansları (Hakkında penceresi bu klasörü gösterir).
 Source: "{#Kok}\LICENSE-MIT"; DestDir: "{app}\lisanslar"; Flags: ignoreversion
 ; Üst kaynağın Apache-2.0 metni: depoda licenses\LICENSE-APACHE-upstream.txt (kökte ikinci lisans
@@ -315,9 +323,9 @@ Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\MigEZPdf.
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.pdf\shell\MigEZPdf.Combine\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --combine ""%1"""
 
 ; UDF dosyaları (UYAP Doküman Editörü'nün kullandığı): Pdfrp onları açar (yeni, kaydedilmemiş bir
-; PDF'ye dönüştürür). PDF'teki gibi yalnız "Birlikte aç" adayıdır ve "Varsayılan uygulamalar"
+; PDF'ye dönüştürür). PDF'deki gibi yalnız "Birlikte aç" adayıdır ve "Varsayılan uygulamalar"
 ; listesinde görünür; varsayılan program değişmez (UserChoice'a dokunulmaz). Sağ tıkta "PDF'ye
-; dönüştür" ve "birleştir" de UDF'ler için var. Tür adında "UYAP" geçmez (hukuk incelemesi, 26.11).
+; dönüştür" ve "birleştir" de UDF'ler için var. Tür adında "UYAP" geçmez (gözden geçirme, 26.11).
 Root: HKA; Subkey: "Software\Classes\{#UdfProgId}"; ValueType: string; ValueName: ""; ValueData: "UDF dosyası"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\{#UdfProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"",0"
 Root: HKA; Subkey: "Software\Classes\{#UdfProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
@@ -334,6 +342,60 @@ Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.udf\shell\MigEZPdf.
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.udf\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.udf\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Document"
 Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.udf\shell\MigEZPdf.Combine\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --combine ""%1"""
+
+; 2.0.0: e-Fatura, e-Arşiv ve e-İrsaliye XML dosyaları (UBL-TR). UDF'deki gibi: Pdfrp yalnız
+; "Birlikte aç" adayıdır, .xml'in varsayılan programı değişmez. Sağ tıkta "PDF'ye dönüştür" ve
+; "birleştir" bütün .xml dosyalarında görünür; e-belge olmayan bir XML'de Pdfrp bunu söyler.
+; Dönüştürme kurulu Edge, Chrome ya da Chromium'la yapılır.
+Root: HKA; Subkey: "Software\Classes\{#EFaturaProgId}"; ValueType: string; ValueName: ""; ValueData: "e-Belge XML dosyası"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\{#EFaturaProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\{#EFaturaProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.xml\OpenWithProgids"; ValueType: string; ValueName: "{#EFaturaProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExeName}\SupportedTypes"; ValueType: string; ValueName: ".xml"; ValueData: ""
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".xml"; ValueData: "{#EFaturaProgId}"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: ""; ValueData: "Pdfrp ile PDF'ye dönüştür"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Document"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.CreatePdf\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --create-file ""%1"""
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.Combine"; ValueType: string; ValueName: ""; ValueData: "Pdfrp'de birleştir"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Document"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.xml\shell\MigEZPdf.Combine\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --combine ""%1"""
+
+; 2.0.0: DWG ve DXF çizimleri. UDF'deki gibi: Pdfrp yalnız "Birlikte aç" adayıdır, .dwg ve .dxf'in
+; varsayılan programı değişmez (bir CAD programı kuruluysa o kalır). Sağ tıkta "PDF'ye dönüştür" ve
+; "birleştir" iki uzantıda da görünür. Dönüştürme Pdfrp'nin içinde yapılır, başka program gerekmez.
+Root: HKA; Subkey: "Software\Classes\{#CizimProgId}"; ValueType: string; ValueName: ""; ValueData: "DWG/DXF çizimi"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\{#CizimProgId}\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\{#CizimProgId}\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\.dwg\OpenWithProgids"; ValueType: string; ValueName: "{#CizimProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\.dxf\OpenWithProgids"; ValueType: string; ValueName: "{#CizimProgId}"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExeName}\SupportedTypes"; ValueType: string; ValueName: ".dwg"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\Applications\{#AppExeName}\SupportedTypes"; ValueType: string; ValueName: ".dxf"; ValueData: ""
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dwg"; ValueData: "{#CizimProgId}"
+Root: HKA; Subkey: "Software\{#AppName}\Capabilities\FileAssociations"; ValueType: string; ValueName: ".dxf"; ValueData: "{#CizimProgId}"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: ""; ValueData: "Pdfrp ile PDF'ye dönüştür"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Document"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.CreatePdf\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --create-file ""%1"""
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.Combine"; ValueType: string; ValueName: ""; ValueData: "Pdfrp'de birleştir"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Document"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dwg\shell\MigEZPdf.Combine\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --combine ""%1"""
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: ""; ValueData: "Pdfrp ile PDF'ye dönüştür"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.CreatePdf"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Document"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.CreatePdf\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --create-file ""%1"""
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.Combine"; ValueType: string; ValueName: ""; ValueData: "Pdfrp'de birleştir"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#AppExeName}"",0"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.Combine"; ValueType: string; ValueName: "MultiSelectModel"; ValueData: "Document"
+Root: HKA; Subkey: "Software\Classes\SystemFileAssociations\.dxf\shell\MigEZPdf.Combine\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExeName}"" --combine ""%1"""
 
 ; 1.1.0: Mig-EZ Pdf'in eski adlı kayıtları (ProgId ve sağ tık komutlarının anahtarları aynı kalır,
 ; yukarıda yeni exe'yi gösterir). ValueType none ile deletekey yalnız siler, yeniden kurmaz;

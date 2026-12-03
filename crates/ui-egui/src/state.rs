@@ -159,7 +159,7 @@ pub enum Dialog {
     /// signature is not checked and not carried over (`MigezApp::pending_udf`).
     UdfSigned,
     /// Pdfrp 1.2.0: Translate… (or Preferences ▸ Language modules ▸ Download) needs a language
-    /// module that isn't installed: download it? (`MigezApp::translation`, the legal review's
+    /// module that isn't installed: download it? (`MigezApp::translation`, reviewed
     /// wording.)
     TranslateDownload,
     /// Link Properties.

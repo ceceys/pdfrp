@@ -357,6 +357,7 @@ impl MigezApp {
             redact_before: None,
             redact_pages_draft: RedactPagesDraft::default(),
             redact_search: RedactSearchDraft::default(),
+            dialog_side: None,
             hidden_draft: HiddenDraft::default(),
             print_draft: PrintDraft::default(),
             link_draft: None,
@@ -611,18 +612,29 @@ impl eframe::App for MigezApp {
 }
 
 impl MigezApp {
+    /// Make the interface language (Preferences, `--language`) the current one on this thread, as
+    /// every frame does first, and return it. Pdfrp 2.0.0: the desktop app also calls it before the
+    /// files named at launch open, which is before the first frame; what is said of them (a
+    /// converted file's note, Combine's warnings, a notice) is written once, in the language
+    /// current then.
+    pub fn use_interface_language(&self) -> i18n::Lang {
+        let lang = i18n::Lang::from_pref(&self.language);
+        i18n::set_current(lang);
+        lang
+    }
+
     fn logic_unguarded(&mut self, ctx: &egui::Context) {
         #[cfg(test)]
         self.injected_panic(crate::frame_guard::FramePart::Logic);
         self.ctx = Some(ctx.clone());
+        crate::widgets::set_dialog_side(ctx, self.dialog_side);
         #[cfg(not(target_arch = "wasm32"))]
         self.poll_script_dialog(ctx);
         #[cfg(not(target_arch = "wasm32"))]
         self.window_state.repair(ctx);
         self.dialog_epoch();
         // Notices raised outside `ui` (opened files, OS events, the control channel) translate too.
-        let lang = i18n::Lang::from_pref(&self.language);
-        i18n::set_current(lang);
+        let lang = self.use_interface_language();
         self.apply_status_captions(lang);
         // Form date fields name months in the date language (Preferences ▸ Date format), which
         // follows the interface language until one is picked (#5303).

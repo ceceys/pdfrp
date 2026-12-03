@@ -48,6 +48,20 @@ impl Session {
         Ok((self.write_new(&doc)?, info))
     }
 
+    /// Pdfrp: a new document from a UBL-TR e-invoice, e-despatch advice or response
+    /// (`migez_create::einvoice_to_pdf`): drawn with the stylesheet it carries (else Pdfrp's), the
+    /// QR code drawn by Pdfrp, printed by an installed Edge, Chrome or Chromium with JavaScript and
+    /// the network off. Takes seconds: keep it off the frame thread. The XML signature is not
+    /// checked and not carried into the PDF.
+    pub fn create_from_einvoice(&self, name: &str, bytes: &[u8]) -> Result<(Arc<Vec<u8>>, migez_create::EInvoiceInfo), EditError> {
+        // The document and its stylesheet are untrusted: a panic in reading them must not take
+        // the app down.
+        let made =
+            guard(|| migez_create::einvoice_to_pdf(name, bytes)).map_err(|_| EditError::Source(format!("{name}: the file could not be read")))?;
+        let (pdf, info) = made?;
+        Ok((Arc::new(pdf), info))
+    }
+
     /// [`Self::create_from_text`] for a report Pdfrp writes from documents (comment summaries,
     /// compare reports), which can quote any language: when the bundled Inter face can't draw it
     /// all, characters Helvetica can't draw are written as `[U+XXXX]`, and the report's first line
@@ -75,12 +89,23 @@ impl Session {
     fn convert(&self, name: &str, bytes: &Arc<Vec<u8>>, office: Office) -> Result<(SourceKind, Arc<Vec<u8>>), EditError> {
         let Some(kind) = source_kind(name, bytes) else {
             return Err(EditError::Source(format!(
-                "{name}: this file type can't be converted; use a PDF, an image, a .txt file, a UDF file or a Word, Excel or PowerPoint file"
+                "{name}: this file type can't be converted; use a PDF, an image, a .txt file, a UDF file, an e-invoice XML file, a DWG or DXF drawing or a Word, Excel or PowerPoint file"
             )));
         };
         if kind == SourceKind::Office && office == Office::Refuse {
             return Err(EditError::Source(format!(
                 "{name}: Word, Excel and PowerPoint files can't be added here yet; open it with File ▸ Open, which converts it to a PDF"
+            )));
+        }
+        if kind == SourceKind::EInvoice && office == Office::Refuse {
+            return Err(EditError::Source(format!(
+                "{name}: e-invoice XML files can't be added here yet; open it with File ▸ Open, which converts it to a PDF"
+            )));
+        }
+        // Pdfrp 2.0.0: a large drawing takes a second or two; not on the frame thread.
+        if kind == SourceKind::Cad && office == Office::Refuse {
+            return Err(EditError::Source(format!(
+                "{name}: DWG and DXF drawings can't be added here yet; open it with File ▸ Open, which converts it to a PDF"
             )));
         }
         let title = name.rsplit_once('.').map_or(name, |(s, _)| s);
@@ -91,6 +116,8 @@ impl Session {
             SourceKind::Text => self.create_from_text(title, &decode_text(bytes)),
             SourceKind::Office => office_to_pdf(name, bytes),
             SourceKind::Udf => self.create_from_udf(title, bytes).map(|(pdf, _)| pdf),
+            SourceKind::EInvoice => self.create_from_einvoice(name, bytes).map(|(pdf, _)| pdf),
+            SourceKind::Cad => self.cad_pdf(name, bytes),
         })
         .map_err(|_| EditError::Source(format!("{name}: the file could not be read")))?;
         Ok((kind, created?))
@@ -144,7 +171,7 @@ impl Session {
     fn as_pdf_with(&self, name: &str, bytes: &Arc<Vec<u8>>, office: Office) -> Result<Arc<Vec<u8>>, EditError> {
         let pdf = match source_kind(name, bytes) {
             Some(SourceKind::Pdf) => true,
-            Some(SourceKind::Image | SourceKind::Text | SourceKind::Office | SourceKind::Udf) => false,
+            Some(SourceKind::Image | SourceKind::Text | SourceKind::Office | SourceKind::Udf | SourceKind::EInvoice | SourceKind::Cad) => false,
             None => name.to_ascii_lowercase().ends_with(".pdf"),
         };
         if pdf { Ok(bytes.clone()) } else { self.convert(name, bytes, office).map(|(_, pdf)| pdf) }
@@ -530,19 +557,29 @@ impl Session {
     /// A new file (Combine, Extract, Split, Create) as bytes, checked like a save before anyone
     /// writes it (#1698, #2166): it reopens, and shows the pages it was built from.
     pub(crate) fn write_new(&self, doc: &migez_cos::Document) -> Result<Arc<Vec<u8>>, EditError> {
-        let bytes = self.write_unchecked(doc)?;
-        let expected = migez_organize::page_count(doc)?;
-        migez_cos::Document::open(bytes.clone()).map_err(|e| EditError::Reopen(e.to_string()))?;
-        migez_render::check_pages(bytes.clone(), None, expected).map_err(|e| EditError::Reopen(e.to_string()))?;
-        Ok(bytes)
+        write_new_at(self.now(), doc)
     }
 
     /// [`Self::write_new`] without the check, for bytes nobody writes: measuring a part's size.
     /// Like a save, a new file never carries a typed Password-field value (#3926): Extract and
     /// Split copy the fields of the pages they take.
     fn write_unchecked(&self, doc: &migez_cos::Document) -> Result<Arc<Vec<u8>>, EditError> {
-        let opts = SaveOptions { mod_date: self.now().map(migez_cos::pdf_date), ..SaveOptions::default() };
-        let doc = writable(doc)?;
-        write_full(&doc, &opts).map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
+        write_unchecked_at(self.now(), doc)
     }
+}
+
+/// [`Session::write_new`] with the time `now` (seconds since the epoch, for the modification
+/// date), for a converter that runs without a session (a drawing on the open worker).
+pub(crate) fn write_new_at(now: Option<i64>, doc: &migez_cos::Document) -> Result<Arc<Vec<u8>>, EditError> {
+    let bytes = write_unchecked_at(now, doc)?;
+    let expected = migez_organize::page_count(doc)?;
+    migez_cos::Document::open(bytes.clone()).map_err(|e| EditError::Reopen(e.to_string()))?;
+    migez_render::check_pages(bytes.clone(), None, expected).map_err(|e| EditError::Reopen(e.to_string()))?;
+    Ok(bytes)
+}
+
+fn write_unchecked_at(now: Option<i64>, doc: &migez_cos::Document) -> Result<Arc<Vec<u8>>, EditError> {
+    let opts = SaveOptions { mod_date: now.map(migez_cos::pdf_date), ..SaveOptions::default() };
+    let doc = writable(doc)?;
+    write_full(&doc, &opts).map(Arc::new).map_err(|e| EditError::Write(e.to_string()))
 }
