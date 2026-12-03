@@ -105,11 +105,11 @@ Pdfrp 2.0.0'ın sisteminize uygun dosyasını indirin. Bütün sürümler
 
 | Sistem | Dosya | Boyut |
 |---|---|---|
-| Windows 10 ve 11, 64 bit | [Pdfrp Kurulum 2.0.0.exe](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp.Kurulum.2.0.0.exe) | — |
-| macOS 11 ve üstü, Apple işlemcili Mac (M1 ve sonrası) | [Pdfrp-2.0.0-macos-aarch64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-aarch64.dmg) | — |
-| macOS 11 ve üstü, Intel işlemcili Mac | [Pdfrp-2.0.0-macos-x86_64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-x86_64.dmg) | — |
-| Linux, 64 bit, her dağıtım | [Pdfrp-2.0.0-x86_64.AppImage](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-x86_64.AppImage) | — |
-| Debian, Ubuntu ve türevleri, 64 bit | [pdfrp_2.0.0_amd64.deb](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/pdfrp_2.0.0_amd64.deb) | — |
+| Windows 10 ve 11, 64 bit | [Pdfrp Kurulum 2.0.0.exe](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp.Kurulum.2.0.0.exe) | 28 MB |
+| macOS 11 ve üstü, Apple işlemcili Mac (M1 ve sonrası) | [Pdfrp-2.0.0-macos-aarch64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-aarch64.dmg) | 52 MB |
+| macOS 11 ve üstü, Intel işlemcili Mac | [Pdfrp-2.0.0-macos-x86_64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-x86_64.dmg) | 55 MB |
+| Linux, 64 bit, her dağıtım | [Pdfrp-2.0.0-x86_64.AppImage](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-x86_64.AppImage) | 74 MB |
+| Debian, Ubuntu ve türevleri, 64 bit | [pdfrp_2.0.0_amd64.deb](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/pdfrp_2.0.0_amd64.deb) | 57 MB |
 
 macOS ve Linux'ta kurulum ve ilk açılış: [docs/mac-linux-kurulum.md](docs/mac-linux-kurulum.md).
 Windows'ta:
@@ -287,11 +287,11 @@ by Autodesk.
 
   | System | File | Size |
   |---|---|---|
-  | Windows 10 and 11, 64-bit | [Pdfrp Kurulum 2.0.0.exe](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp.Kurulum.2.0.0.exe) | — |
-  | macOS 11 or later, Apple silicon (M1 and later) | [Pdfrp-2.0.0-macos-aarch64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-aarch64.dmg) | — |
-  | macOS 11 or later, Intel | [Pdfrp-2.0.0-macos-x86_64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-x86_64.dmg) | — |
-  | Linux, 64-bit, any distribution | [Pdfrp-2.0.0-x86_64.AppImage](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-x86_64.AppImage) | — |
-  | Debian, Ubuntu and derivatives, 64-bit | [pdfrp_2.0.0_amd64.deb](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/pdfrp_2.0.0_amd64.deb) | — |
+  | Windows 10 and 11, 64-bit | [Pdfrp Kurulum 2.0.0.exe](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp.Kurulum.2.0.0.exe) | 28 MB |
+  | macOS 11 or later, Apple silicon (M1 and later) | [Pdfrp-2.0.0-macos-aarch64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-aarch64.dmg) | 52 MB |
+  | macOS 11 or later, Intel | [Pdfrp-2.0.0-macos-x86_64.dmg](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-macos-x86_64.dmg) | 55 MB |
+  | Linux, 64-bit, any distribution | [Pdfrp-2.0.0-x86_64.AppImage](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/Pdfrp-2.0.0-x86_64.AppImage) | 74 MB |
+  | Debian, Ubuntu and derivatives, 64-bit | [pdfrp_2.0.0_amd64.deb](https://github.com/ceceys/pdfrp/releases/download/v2.0.0/pdfrp_2.0.0_amd64.deb) | 57 MB |
 
   macOS and Linux: installing and first start in
   [docs/mac-linux-kurulum.md](docs/mac-linux-kurulum.md#installing-on-macos-and-linux).
